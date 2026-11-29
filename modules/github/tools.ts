@@ -37,7 +37,7 @@ export const createGithubIssueTool = defineTool({
     const issue = await ctx.github.createIssue({
       title: args.title,
       body: args.body,
-      labels: args.labels,
+      ...(args.labels ? { labels: args.labels } : {}),
     });
     const repo = ctx.github.repo() ?? "le depot configure";
     const labels = issue.labels.length > 0 ? `\nLibelles : ${issue.labels.join(", ")}` : "";
@@ -61,7 +61,10 @@ export const listGithubIssuesTool = defineTool({
     if (!ctx.github?.isConfigured()) return toolError(NOT_CONFIGURED);
 
     const state = args.state ?? "open";
-    const issues = await ctx.github.listIssues({ state, limit: args.limit });
+    const issues = await ctx.github.listIssues({
+      state,
+      ...(args.limit === undefined ? {} : { limit: args.limit }),
+    });
     const repo = ctx.github.repo() ?? "le depot configure";
     if (issues.length === 0) return toolEmpty(`Aucune issue ${state} sur ${repo}.`);
 
