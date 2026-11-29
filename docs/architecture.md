@@ -696,13 +696,20 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.notify({ title, body, url?, tag?, data? })` | notification poussée vers les appareils, `true` si au moins un l'a reçue | le module n'annonce pas l'échéance |
 | `ctx.mail.listThreads(query?, maxThreads?)` | fils Gmail correspondant à une recherche, du plus récent au plus ancien | le module refuse la lecture de la boîte |
 | `ctx.mail.getThread(id)` / `ctx.mail.getMessage(id)` | fil ou message complet par identifiant, `null` s'il n'existe pas | idem |
+| `ctx.weather.current(city)` | observation courante structurée (températures, humidité, vent, description), `null` si indisponible | le module refuse la météo |
+| `ctx.weather.forecast(venue, date)` | prévision du jour demandé pour ce lieu, `null` sinon | idem |
+| `ctx.github.isConfigured()` / `ctx.github.repo()` | jeton et dépôt cibles configurés | le module refuse l'action |
+| `ctx.github.createIssue({ title, body, labels? })` | issue créée, avec son numéro et son URL | le module refuse de créer |
+| `ctx.github.listIssues({ state?, limit? })` | issues récentes du dépôt | idem |
+| `ctx.brief.run(source?)` | déclenche l'envoi du brief du jour, anti-doublon du noyau | le module ne déclenche rien |
 
-`net`, `ai`, `notify` et `mail` sont optionnelles dans le type : un contexte de
-test peut rester minimal, mais un module doit alors dégrader proprement, jamais
-lever ni inventer un résultat.
+`net`, `ai`, `notify`, `mail`, `weather`, `github` et `brief` sont optionnelles
+dans le type : un contexte de test peut rester minimal, mais un module doit
+alors dégrader proprement, jamais lever ni inventer un résultat.
 
-Les types `GmailThread` et `GmailMessage` sont exportés par le kit : un module
-distribué lit la boîte sans importer un type du noyau.
+Les types `GmailThread`, `GmailMessage`, `WeatherObservation`, `WeatherForecast`,
+`GithubIssue` et `GithubIssueDraft` sont exportés par le kit : un module
+distribué lit ces domaines sans importer un type du noyau.
 
 ### Frontière modules / noyau
 

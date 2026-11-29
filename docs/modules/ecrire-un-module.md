@@ -227,6 +227,29 @@ modules :
 Consequence : les types de domaine quittent `lib/types/` et vivent dans le
 `schema.ts` du module. Un module distribue n'importe plus `@/lib/types`.
 
+### Les capacites du contexte
+
+Un module ne lit ni variable d'environnement, ni secret, ni disque hors de son
+namespace. Tout ce qui sort du module passe par `ctx`, et chaque capacite est
+optionnelle : un hote qui ne la fournit pas laisse le champ absent, et le module
+doit degrader proprement plutot que d'inventer une reponse.
+
+| Capacite | Ce qu'elle rend | Absente quand |
+| --- | --- | --- |
+| `ctx.log` | log prefixe `[<id>]` | jamais |
+| `ctx.emit` | evenement du bus du noyau | jamais |
+| `ctx.activity` | entree du fil d'activite | hote sans journal |
+| `ctx.ai` | `complete`, `json` | pas de fournisseur IA |
+| `ctx.net` | `isSafeUrl`, `fetchText` (anti-SSRF) | pas d'acces reseau |
+| `ctx.notify` | notification poussee | pas de canal push |
+| `ctx.mail` | `listThreads`, `getThread`, `getMessage` | pas de boite connectee |
+| `ctx.weather` | `current` (observation structuree), `forecast` (lieu, date) | pas de cle meteo |
+| `ctx.github` | `isConfigured`, `repo`, `createIssue`, `listIssues` | pas de jeton GitHub |
+| `ctx.brief` | `run(source)` : envoi du brief du jour, anti-doublon du noyau | hote sans brief |
+
+Une capacite absente se teste en laissant le champ vide dans `createTestContext`,
+puis en verifiant que le module rend une erreur honnete au lieu de lever.
+
 ---
 
 ## 3. Tester
