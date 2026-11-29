@@ -245,6 +245,7 @@ doit degrader proprement plutot que d'inventer une reponse.
 | `ctx.mail` | `listThreads`, `getThread`, `getMessage` | pas de boite connectee |
 | `ctx.weather` | `current` (observation structuree), `forecast` (lieu, date) | pas de cle meteo |
 | `ctx.github` | `isConfigured`, `repo`, `createIssue`, `listIssues` | pas de jeton GitHub |
+| `ctx.calendar` | `list({ from, to })`, `create`, `update`, `remove` | pas d'agenda connecte |
 | `ctx.brief` | `run(source)` : envoi du brief du jour, anti-doublon du noyau | hote sans brief |
 
 Une capacite absente se teste en laissant le champ vide dans `createTestContext`,

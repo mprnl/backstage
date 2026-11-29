@@ -702,6 +702,9 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.github.createIssue({ title, body, labels? })` | issue créée, avec son numéro et son URL | le module refuse de créer |
 | `ctx.github.listIssues({ state?, limit? })` | issues récentes du dépôt | idem |
 | `ctx.brief.run(source?)` | déclenche l'envoi du brief du jour, anti-doublon du noyau | le module ne déclenche rien |
+| `ctx.calendar.list({ from, to })` | événements de la plage, `id`, `summary`, `start`, `end`, lieu | le module refuse de lire l'agenda |
+| `ctx.calendar.create({ title, start, end, location?, description?, colorId? })` | identifiant de l'événement créé | le module refuse de créer |
+| `ctx.calendar.update(id, changes)` / `ctx.calendar.remove(id)` | modification ou suppression | idem |
 
 `net`, `ai`, `notify`, `mail`, `weather`, `github` et `brief` sont optionnelles
 dans le type : un contexte de test peut rester minimal, mais un module doit
