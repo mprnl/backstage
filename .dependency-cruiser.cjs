@@ -75,15 +75,13 @@ module.exports = {
       name: "modules-sans-noyau",
       comment:
         "Un module distribue s'installe ailleurs que dans ce depot : importer lib/ le rend inseparable du noyau. Il consomme une capacite du kit (ctx.ai, ctx.net, ctx.notify, ctx.mail, ctx.activity). La liste d'exceptions ne doit que decroitre ; chaque module restant a son issue de migration (#255) :\n" +
-        "  - concerts : types et stockage du noyau (#255)\n" +
-        "  - emails : actions Gmail du noyau (#255)\n" +
         "  - reminders : types, stockage et notifications (#255)\n" +
         "  - schedule : client CESAR du noyau (#255)",
       severity: "error",
       from: {
         path: "^modules/",
         pathNot:
-          "^modules/(concerts|emails|reminders|schedule)/",
+          "^modules/(reminders|schedule)/",
       },
       to: { path: "^(lib|app|components)/" },
     },
