@@ -4,9 +4,13 @@ import { chatCompletion } from "@/lib/ai-providers";
 import { groqJson, groqJsonDelayMs, isGroqConfigured } from "@/lib/ai-providers/groq";
 import { getModel } from "@/lib/app-config";
 import {
+  createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+  fetchGoogleCalendarEvents,
   fetchGmailMessage,
   fetchGmailThread,
   fetchGmailThreads,
+  updateGoogleCalendarEvent,
 } from "@/lib/google-actions";
 import {
   createGithubIssue,
@@ -117,6 +121,26 @@ export function createModuleContext(
       listThreads: (query, maxThreads) => fetchGmailThreads(query, maxThreads),
       getThread: (threadId) => fetchGmailThread(threadId),
       getMessage: (messageId) => fetchGmailMessage(messageId),
+    },
+    calendar: {
+      list: (range) => fetchGoogleCalendarEvents(range.from, range.to),
+      create: (draft) =>
+        createGoogleCalendarEvent(
+          draft.title,
+          draft.start,
+          draft.end,
+          draft.location,
+          draft.description,
+          draft.colorId
+        ),
+      update: (eventId, changes) =>
+        updateGoogleCalendarEvent(eventId, {
+          summary: changes.title,
+          description: changes.description,
+          location: changes.location,
+          colorId: changes.colorId,
+        }),
+      remove: (eventId) => deleteGoogleCalendarEvent(eventId),
     },
     weather: {
       current: (city) => fetchWeatherObservation(city),
