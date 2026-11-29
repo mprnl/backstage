@@ -17,6 +17,6 @@ export default defineModule({
   description:
     "Gmail : recherche dans les messages reçus et envoyés, tri par priorité, réponse et composition envoyées après confirmation explicite.",
   dependencies: [],
-  capabilities: { network: ["gmail.googleapis.com"], filesystem: "module-data" },
+  capabilities: {},
   tools: [searchEmailsTool, triageEmailsTool, replyEmailTool, sendEmailTool],
 });
