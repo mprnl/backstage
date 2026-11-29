@@ -7,6 +7,9 @@
  */
 export type {
   BriefSource,
+  CalendarEvent,
+  CalendarEventChanges,
+  CalendarEventDraft,
   GithubIssue,
   GithubIssueDraft,
   GmailMessage,
@@ -14,6 +17,7 @@ export type {
   LogLevel,
   ModuleAi,
   ModuleBrief,
+  ModuleCalendar,
   ModuleContext,
   ModuleGithub,
   ModuleMail,

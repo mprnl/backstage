@@ -7,6 +7,7 @@ import type {
   LogLevel,
   ModuleAi,
   ModuleBrief,
+  ModuleCalendar,
   ModuleContext,
   ModuleGithub,
   ModuleMail,
@@ -57,6 +58,7 @@ export interface TestContextOptions {
   readonly weather?: ModuleWeather;
   readonly github?: ModuleGithub;
   readonly brief?: ModuleBrief;
+  readonly calendar?: ModuleCalendar;
 }
 
 /**
@@ -105,6 +107,7 @@ export function createTestContext(
     ...(options.weather === undefined ? {} : { weather: options.weather }),
     ...(options.github === undefined ? {} : { github: options.github }),
     ...(options.brief === undefined ? {} : { brief: options.brief }),
+    ...(options.calendar === undefined ? {} : { calendar: options.calendar }),
   };
 }
 

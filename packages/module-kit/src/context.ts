@@ -108,6 +108,54 @@ export interface ModuleMail {
   readonly getMessage: (messageId: string) => Promise<GmailMessage | null>;
 }
 
+/** Événement d'agenda, tel que fourni par l'hôte. */
+export interface CalendarEvent {
+  readonly id: string;
+  readonly summary: string;
+  /** Début, ISO ou `AAAA-MM-JJ` pour une journée entière. */
+  readonly start: string;
+  readonly end: string;
+  readonly location?: string;
+  readonly description?: string;
+}
+
+export interface CalendarEventDraft {
+  readonly title: string;
+  readonly start: string;
+  readonly end: string;
+  readonly location?: string;
+  readonly description?: string;
+  readonly colorId?: string;
+}
+
+export interface CalendarEventChanges {
+  readonly title?: string;
+  readonly description?: string;
+  readonly location?: string;
+  readonly colorId?: string;
+}
+
+/**
+ * Agenda fourni par l'hôte.
+ *
+ * Le noyau garde les jetons OAuth et l'identifiant du calendrier. Un module
+ * demande une plage ou un événement, jamais un accès au compte.
+ */
+export interface ModuleCalendar {
+  /** Événements de la plage `[from, to)`, du plus tôt au plus tard. */
+  readonly list: (range: {
+    readonly from: string;
+    readonly to: string;
+  }) => Promise<CalendarEvent[]>;
+  /** Crée un événement, rend son identifiant. */
+  readonly create: (draft: CalendarEventDraft) => Promise<string>;
+  readonly update: (
+    eventId: string,
+    changes: CalendarEventChanges
+  ) => Promise<void>;
+  readonly remove: (eventId: string) => Promise<void>;
+}
+
 /**
  * Météo fournie par l'hôte.
  *
@@ -245,4 +293,6 @@ export interface ModuleContext {
   readonly github?: ModuleGithub;
   /** Brief du jour, même règle d'optionalité que `ai`. */
   readonly brief?: ModuleBrief;
+  /** Agenda, même règle d'optionalité que `ai`. */
+  readonly calendar?: ModuleCalendar;
 }
