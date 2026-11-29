@@ -4,13 +4,27 @@ import { chatCompletion } from "@/lib/ai-providers";
 import { groqJson, groqJsonDelayMs, isGroqConfigured } from "@/lib/ai-providers/groq";
 import { getModel } from "@/lib/app-config";
 import {
+  createGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
   fetchGmailMessage,
+  fetchGmailMessages,
   fetchGmailThread,
   fetchGmailThreads,
+  fetchGoogleCalendarEvents,
+  sendGmailMessage,
+  sendGmailReply,
+  updateGoogleCalendarEvent,
 } from "@/lib/google-actions";
+import {
+  createGithubIssue,
+  getGithubRepo,
+  isGithubConfigured,
+  listGithubIssues,
+} from "@/lib/github-actions";
 import { sendPushToAll } from "@/lib/push-dispatch";
 import { logActivity } from "@/lib/storage";
-import { isSafeFetchUrl, safeFetchText } from "@/lib/web";
+import { fetchPageMeta, isSafeFetchUrl, safeFetchText, webSearch } from "@/lib/web";
+import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
 
@@ -110,6 +124,60 @@ export function createModuleContext(
       listThreads: (query, maxThreads) => fetchGmailThreads(query, maxThreads),
       getThread: (threadId) => fetchGmailThread(threadId),
       getMessage: (messageId) => fetchGmailMessage(messageId),
+      listMessages: (query, maxMessages) => fetchGmailMessages(query, maxMessages ?? 10),
+      sendReply: (messageId, text) => sendGmailReply(messageId, text),
+      send: ({ to, subject, body }) => sendGmailMessage(to, subject, body),
+    },
+    calendar: {
+      list: (range) => fetchGoogleCalendarEvents(range.from, range.to),
+      create: (draft) =>
+        createGoogleCalendarEvent(
+          draft.title,
+          draft.start,
+          draft.end,
+          draft.location,
+          draft.description,
+          draft.colorId
+        ),
+      update: (eventId, changes) =>
+        updateGoogleCalendarEvent(eventId, {
+          summary: changes.title,
+          description: changes.description,
+          location: changes.location,
+          colorId: changes.colorId,
+        }),
+      remove: (eventId) => deleteGoogleCalendarEvent(eventId),
+    },
+    web: {
+      search: (query) => webSearch(query),
+      pageMeta: (url) => fetchPageMeta(url),
+    },
+    weather: {
+      current: (city) => fetchWeatherObservation(city),
+      forecast: (venue, date) => fetchWeatherForecast(venue, date),
+    },
+    github: {
+      isConfigured: () => isGithubConfigured(),
+      repo: () => getGithubRepo(),
+      createIssue: (draft) =>
+        createGithubIssue({
+          title: draft.title,
+          body: draft.body,
+          ...(draft.labels ? { labels: [...draft.labels] } : {}),
+        }),
+      listIssues: (options) =>
+        listGithubIssues({
+          ...(options?.state ? { state: options.state } : {}),
+          ...(options?.limit ? { limit: options.limit } : {}),
+        }),
+    },
+    brief: {
+      // Import dynamique : la generation du brief agrege presque tous les
+      // domaines du noyau, l'importer ici creerait un cycle au chargement.
+      run: async (source = "interne") => {
+        const { triggerDailyBrief } = await import("@/lib/notification-daily-brief");
+        return triggerDailyBrief(source);
+      },
     },
   };
 }

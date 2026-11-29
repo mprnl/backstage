@@ -1,11 +1,14 @@
 import { z } from "zod";
-import { defineTool, toolEmpty, toolOk } from "@backstage/module-kit";
+import { defineTool, toolEmpty, toolError, toolOk } from "@backstage/module-kit";
 
-import { fetchGmailMessages, sendGmailMessage, sendGmailReply } from "@/lib/google-actions";
-import { invalidateServerCachePattern } from "@/lib/server-cache";
+/** Message commun quand l'hote ne fournit pas la boite mail du noyau. */
+const NO_MAIL = "Messagerie indisponible : capacité ctx.mail absente.";
 
 /**
  * Gmail : lecture, reponse et tri.
+ *
+ * Tout passe par la capacite `ctx.mail` du noyau : le module n'appelle plus
+ * Gmail lui-meme et n'invalide plus aucun cache, l'hote le fait a l'envoi.
  *
  * La reponse est le seul outil du depot qui exige une confirmation permanente :
  * `external` sans surcharge. Les lectures sont non fiables, car leur texte vient
@@ -21,8 +24,11 @@ export const searchEmailsTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    const emails = await fetchGmailMessages(args.query, 10);
+  run: async (args, ctx) => {
+    const mail = ctx.mail;
+    if (!mail) return toolError(NO_MAIL);
+
+    const emails = await mail.listMessages(args.query, 10);
     if (emails.length === 0) return toolEmpty("Aucun email trouve.");
 
     return toolOk(
@@ -48,9 +54,11 @@ export const replyEmailTool = defineTool({
     `Répondre à l'email ${String(args.email_id ?? "?")} : « ${String(
       args.response_text ?? ""
     ).slice(0, 140)}${String(args.response_text ?? "").length > 140 ? "…" : ""} »`,
-  run: async (args) => {
-    const sentId = await sendGmailReply(args.email_id, args.response_text);
-    invalidateServerCachePattern(/^gmail:list/);
+  run: async (args, ctx) => {
+    const mail = ctx.mail;
+    if (!mail) return toolError(NO_MAIL);
+
+    const sentId = await mail.sendReply(args.email_id, args.response_text);
     return toolOk(`Reponse envoyee (message id: ${sentId}).`);
   },
 });
@@ -68,9 +76,11 @@ export const sendEmailTool = defineTool({
     `Envoyer un email a ${String(args.to ?? "?")} : « ${String(args.subject ?? "")} » — ${String(
       args.body ?? ""
     ).slice(0, 140)}${String(args.body ?? "").length > 140 ? "…" : ""}`,
-  run: async (args) => {
-    const sentId = await sendGmailMessage(args.to, args.subject, args.body);
-    invalidateServerCachePattern(/^gmail:list/);
+  run: async (args, ctx) => {
+    const mail = ctx.mail;
+    if (!mail) return toolError(NO_MAIL);
+
+    const sentId = await mail.send({ to: args.to, subject: args.subject, body: args.body });
     return toolOk(`Email envoye (message id: ${sentId}).`);
   },
 });
@@ -84,8 +94,11 @@ export const triageEmailsTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    const emails = await fetchGmailMessages(undefined, args.max_results ?? 10);
+  run: async (args, ctx) => {
+    const mail = ctx.mail;
+    if (!mail) return toolError(NO_MAIL);
+
+    const emails = await mail.listMessages(undefined, args.max_results ?? 10);
     if (emails.length === 0) return toolEmpty("Aucun email trouve.");
 
     const urgent = emails.filter(

@@ -696,13 +696,36 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.notify({ title, body, url?, tag?, data? })` | notification poussée vers les appareils, `true` si au moins un l'a reçue | le module n'annonce pas l'échéance |
 | `ctx.mail.listThreads(query?, maxThreads?)` | fils Gmail correspondant à une recherche, du plus récent au plus ancien | le module refuse la lecture de la boîte |
 | `ctx.mail.getThread(id)` / `ctx.mail.getMessage(id)` | fil ou message complet par identifiant, `null` s'il n'existe pas | idem |
+| `ctx.weather.current(city)` | observation courante structurée (températures, humidité, vent, description), `null` si indisponible | le module refuse la météo |
+| `ctx.weather.forecast(venue, date)` | prévision du jour demandé pour ce lieu, `null` sinon | idem |
+| `ctx.github.isConfigured()` / `ctx.github.repo()` | jeton et dépôt cibles configurés | le module refuse l'action |
+| `ctx.github.createIssue({ title, body, labels? })` | issue créée, avec son numéro et son URL | le module refuse de créer |
+| `ctx.github.listIssues({ state?, limit? })` | issues récentes du dépôt | idem |
+| `ctx.brief.run(source?)` | déclenche l'envoi du brief du jour, anti-doublon du noyau | le module ne déclenche rien |
+| `ctx.calendar.list({ from, to })` | événements de la plage, `id`, `summary`, `start`, `end`, lieu | le module refuse de lire l'agenda |
+| `ctx.calendar.create({ title, start, end, location?, description?, colorId? })` | identifiant de l'événement créé | le module refuse de créer |
+| `ctx.calendar.update(id, changes)` / `ctx.calendar.remove(id)` | modification ou suppression | idem |
+| `ctx.web.search(query)` | réponse textuelle du moteur de recherche | le module refuse la recherche |
+| `ctx.web.pageMeta(url)` | titre et miniature d'une page, garde anti-SSRF du noyau | idem |
 
-`net`, `ai`, `notify` et `mail` sont optionnelles dans le type : un contexte de
-test peut rester minimal, mais un module doit alors dégrader proprement, jamais
-lever ni inventer un résultat.
+`net`, `ai`, `notify`, `mail`, `weather`, `github`, `calendar`, `web` et `brief`
+sont optionnelles dans le type : un contexte de test peut rester minimal, mais
+un module doit alors dégrader proprement, jamais lever ni inventer un résultat.
 
-Les types `GmailThread` et `GmailMessage` sont exportés par le kit : un module
-distribué lit la boîte sans importer un type du noyau.
+Les types `GmailThread`, `GmailMessage`, `WeatherObservation`, `WeatherForecast`,
+`GithubIssue`, `GithubIssueDraft`, `CalendarEvent` et `PageMeta` sont exportés
+par le kit : un module distribué lit ces domaines sans importer un type du noyau.
+
+### Deux modules restent dans le noyau
+
+`schedule` et `reminders` ne sont pas distribuables, et c'est assumé (#310).
+Leurs jobs et leur synchronisation reposent sur des services internes :
+cartes de notification et mode focus pour les deux, compte Microsoft To Do pour
+`reminders`, identifiants CESAR pour `schedule`. Les extraire demanderait des
+capacités miroir (`ctx.schedule`, `ctx.reminders`) qui ne feraient que recopier
+ces services derrière une interface, sans rendre le module autonome. La règle
+`modules-sans-noyau` les garde donc en exception, et le catalogue les déclare
+`bundled`.
 
 ### Frontière modules / noyau
 

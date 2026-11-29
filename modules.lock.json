@@ -1,3 +1,58 @@
 {
-  "modules": {}
+  "modules": {
+    "followups": {
+      "repo": "https://github.com/mprnl/BS-followups.git",
+      "ref": "v1.0.1",
+      "commit": "80c0f43e709c33fad7b8082b67d6dc3ff344c876",
+      "installedAt": "2026-11-29T13:33:34.377Z"
+    },
+    "weather": {
+      "repo": "https://github.com/mprnl/BS-weather.git",
+      "ref": "v1.0.1",
+      "commit": "7a7ecc9f062a0cffafcb99e3a5ddeed8edd7531e",
+      "installedAt": "2026-11-29T13:33:35.596Z"
+    },
+    "daily-brief": {
+      "repo": "https://github.com/mprnl/BS-daily-brief.git",
+      "ref": "v1.0.1",
+      "commit": "e04e1f8eb6ba2da34af7a6c215d0336fc5efa4eb",
+      "installedAt": "2026-11-29T13:33:36.483Z"
+    },
+    "github": {
+      "repo": "https://github.com/mprnl/BS-github.git",
+      "ref": "v1.0.1",
+      "commit": "ea647b3490aaf1f9cb1fad433a2283a59264f8bd",
+      "installedAt": "2026-11-29T13:33:37.995Z"
+    },
+    "photo": {
+      "repo": "https://github.com/mprnl/BS-photo.git",
+      "ref": "v1.0.1",
+      "commit": "841e5fa0afce62813cbc1a6ab5cfb38fdd88ff00",
+      "installedAt": "2026-11-29T13:33:38.986Z"
+    },
+    "web": {
+      "repo": "https://github.com/mprnl/BS-web.git",
+      "ref": "v1.0.1",
+      "commit": "aac60f8d526deb79fae3c91631459e4bacf08b53",
+      "installedAt": "2026-11-29T13:33:39.924Z"
+    },
+    "calendar": {
+      "repo": "https://github.com/mprnl/BS-calendar.git",
+      "ref": "v1.0.1",
+      "commit": "f1b4eb903e4cfe44c8103f732872555c8f4c94bd",
+      "installedAt": "2026-11-29T13:33:41.024Z"
+    },
+    "concerts": {
+      "repo": "https://github.com/mprnl/BS-concerts.git",
+      "ref": "v1.0.1",
+      "commit": "9a6f83f0623a3351a038c2561d0034d6fa5abc27",
+      "installedAt": "2026-11-29T13:33:42.143Z"
+    },
+    "emails": {
+      "repo": "https://github.com/mprnl/BS-emails.git",
+      "ref": "v1.0.1",
+      "commit": "9288734469d9ab18eb38110aa196c554bb31d98e",
+      "installedAt": "2026-11-29T13:33:43.858Z"
+    }
+  }
 }

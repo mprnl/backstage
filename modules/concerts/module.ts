@@ -5,9 +5,9 @@ import { listConcertsTool, prepareConcertTool } from "./tools";
 /**
  * Module Concerts.
  *
- * Huitieme module migre. La lecture et la preparation restent dans
- * `lib/storage/concerts.ts` jusqu'a la migration complete du domaine (la meteo
- * y vit encore, cf. charte SRP).
+ * Huitieme module migre. Donnees et preparation vivent dans le module ; la
+ * meteo et la recherche web viennent de `ctx.weather` et `ctx.web`, fournies par
+ * le noyau. Le noyau garde `lib/storage/concerts.ts` pour ses propres lectures.
  */
 export default defineModule({
   id: "concerts",
@@ -18,10 +18,6 @@ export default defineModule({
   description:
     "Concerts suivis (shootés, sélection, montage, livrés) et préparation terrain : météo, infos salle, checklist photo.",
   dependencies: [],
-  capabilities: {
-    network: ["api.openweathermap.org"],
-    env: ["OPENWEATHERMAP_API_KEY"],
-    filesystem: "module-data",
-  },
+  capabilities: { filesystem: "module-data" },
   tools: [listConcertsTool, prepareConcertTool],
 });

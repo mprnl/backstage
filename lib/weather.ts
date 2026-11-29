@@ -81,18 +81,83 @@ export async function getWeather(city: string): Promise<string> {
   }
 }
 
-/** Resume court pour le brief quotidien ; chaine vide si la meteo manque. */
-export async function getWeatherSummary(city: string): Promise<string> {
+/** Meteo actuelle, en donnee structuree pour une capacite du kit. */
+export interface WeatherObservation {
+  city: string;
+  temperatureC: number;
+  feelsLikeC: number;
+  humidity: number;
+  windMs: number;
+  description: string;
+}
+
+export async function fetchWeatherObservation(
+  city: string
+): Promise<WeatherObservation | null> {
   const apiKey = getConfig().OPENWEATHERMAP_API_KEY;
-  if (!apiKey) return "";
+  if (!apiKey) return null;
 
   try {
     const { response, data } = await fetchCurrent(city, apiKey);
-    if (!response.ok || !data) return "";
-    return `${data.main.temp}°C (ressenti ${data.main.feels_like}°C), ${data.weather[0]?.description ?? ""}`;
+    if (!response.ok || !data) return null;
+    return {
+      city: data.name,
+      temperatureC: data.main.temp,
+      feelsLikeC: data.main.feels_like,
+      humidity: data.main.humidity,
+      windMs: data.wind.speed,
+      description: data.weather[0]?.description ?? "",
+    };
   } catch {
-    return "";
+    return null;
   }
+}
+
+/** Prevision structuree pour une date et un lieu, ou `null`. */
+export interface WeatherForecast {
+  at: string;
+  temperatureC: number;
+  feelsLikeC: number;
+  description: string;
+}
+
+export async function fetchWeatherForecast(
+  venue: string,
+  date: string
+): Promise<WeatherForecast | null> {
+  const apiKey = getConfig().OPENWEATHERMAP_API_KEY;
+  if (!apiKey) return null;
+
+  try {
+    const response = await httpRequest(
+      `${API_BASE}/forecast?q=${encodeURIComponent(venue)}&appid=${apiKey}&units=metric&lang=fr`,
+      { label: "openweathermap", timeoutMs: TIMEOUT_MS, retries: 0 }
+    );
+    if (!response.ok) return null;
+
+    const data = await readBody(response, forecastSchema);
+    if (!data) return null;
+
+    const concertDate = date.slice(0, 10);
+    const dayForecast = data.list.find((f) => f.dt_txt.startsWith(concertDate));
+    if (!dayForecast) return null;
+
+    return {
+      at: dayForecast.dt_txt,
+      temperatureC: dayForecast.main.temp,
+      feelsLikeC: dayForecast.main.feels_like,
+      description: dayForecast.weather[0]?.description ?? "",
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Resume court pour le brief quotidien ; chaine vide si la meteo manque. */
+export async function getWeatherSummary(city: string): Promise<string> {
+  const observation = await fetchWeatherObservation(city);
+  if (!observation) return "";
+  return `${observation.temperatureC}°C (ressenti ${observation.feelsLikeC}°C), ${observation.description}`;
 }
 
 /** Prevision pour la date d'un concert, ou message de repli. */

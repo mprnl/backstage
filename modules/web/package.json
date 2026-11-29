@@ -1,0 +1,33 @@
+{
+  "name": "backstage-module-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Module externe BACKSTAGE : Recherche web et metadonnees de page (titre, miniature).",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mprnl/BS-web.git"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@backstage/module-kit": "*",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@backstage/module-kit": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/react": "^19.0.0",
+    "react": "^19.2.4",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.0",
+    "zod": "^4.6.0"
+  }
+}

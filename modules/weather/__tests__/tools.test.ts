@@ -1,41 +1,82 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  assertToolError,
+  assertToolOk,
+  createTestContext,
+  expectValidModule,
+  runTool,
+} from "@backstage/module-kit/testing";
 
-const weather = { getWeather: vi.fn() };
+import module from "../module";
+import { getWeatherTool } from "../tools";
 
-vi.mock("@/lib/weather", () => weather);
+const observation = {
+  city: "Paris",
+  temperatureC: 12.4,
+  feelsLikeC: 11,
+  humidity: 78,
+  windMs: 3.5,
+  description: "ciel couvert",
+};
 
-const { getWeatherTool } = await import("@/modules/weather/tools");
-
-const ctx = { moduleId: "weather", log: () => {}, emit: () => {} };
+function weatherContext(current: () => Promise<typeof observation | null>) {
+  return createTestContext({
+    moduleId: "weather",
+    weather: { current, forecast: async () => null },
+  });
+}
 
 describe("outil meteo", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it("declare un manifeste valide", () => {
+    expect(() => expectValidModule(module)).not.toThrow();
   });
 
-  it("rend la meteo quand la source repond", async () => {
-    weather.getWeather.mockResolvedValue("**Paris** : 12°C");
-    const result = await getWeatherTool.run({ city: "Paris" }, ctx);
-    expect(result.status).toBe("ok");
+  it("rend la meteo quand l'hote fournit une observation", async () => {
+    const result = assertToolOk(
+      await runTool(
+        getWeatherTool,
+        { city: "Paris" },
+        weatherContext(async () => observation)
+      )
+    );
     expect(result.text).toContain("Paris");
-    expect(weather.getWeather).toHaveBeenCalledWith("Paris");
+    expect(result.text).toContain("12.4°C");
+    expect(result.text).toContain("ciel couvert");
+    expect(result.text).toContain("Humidité : 78%");
+    expect(result.text).toContain("Vent : 3.5 m/s");
+    expect(result.text).not.toContain("\u2014");
   });
 
-  it("signale une cle absente comme une erreur", async () => {
-    weather.getWeather.mockResolvedValue("Erreur : clé API météo non configurée.");
-    const result = await getWeatherTool.run({ city: "Paris" }, ctx);
-    expect(result.status).toBe("error");
+  it("signale une observation absente comme une erreur", async () => {
+    assertToolError(
+      await runTool(
+        getWeatherTool,
+        { city: "Nowhere" },
+        weatherContext(async () => null)
+      ),
+      /Nowhere/
+    );
   });
 
-  it("signale une ville inconnue comme une erreur", async () => {
-    weather.getWeather.mockResolvedValue('Ville "Nowhere" introuvable.');
-    const result = await getWeatherTool.run({ city: "Nowhere" }, ctx);
-    expect(result.status).toBe("error");
+  it("signale la capacite meteo absente comme une erreur", async () => {
+    const ctx = createTestContext({ moduleId: "weather" });
+    assertToolError(
+      await runTool(getWeatherTool, { city: "Paris" }, ctx),
+      /ctx\.weather/
+    );
   });
 
-  it("exige une ville non vide", () => {
+  it("exige une ville non vide", async () => {
     const parsed = getWeatherTool.params.safeParse({ city: "  " });
     expect(parsed.success).toBe(false);
-    if (!parsed.success) expect(parsed.error.issues[0]?.message).toBe("Ville requise");
+    if (!parsed.success) {
+      expect(parsed.error.issues[0]?.message).toBe("Ville requise");
+    }
+    const result = await runTool(
+      getWeatherTool,
+      { city: "  " },
+      weatherContext(async () => observation)
+    );
+    expect(result.status).toBe("error");
   });
 });

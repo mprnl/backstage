@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Accreditation } from "../schema";
 
-const mail = { listThreads: vi.fn(), getThread: vi.fn(), getMessage: vi.fn() };
+const mail = {
+  listThreads: vi.fn(),
+  getThread: vi.fn(),
+  getMessage: vi.fn(),
+  listMessages: vi.fn(),
+  sendReply: vi.fn(),
+  send: vi.fn(),
+};
 const service = {
   getAccreditations: vi.fn(),
   addAccreditation: vi.fn(),

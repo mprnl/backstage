@@ -106,6 +106,173 @@ export interface ModuleMail {
   readonly getThread: (threadId: string) => Promise<GmailThread | null>;
   /** Message par identifiant, ou `null` s'il n'existe pas. */
   readonly getMessage: (messageId: string) => Promise<GmailMessage | null>;
+  /**
+   * Messages à plat, tous fils confondus, du plus récent au plus ancien.
+   * C'est ce que lit un tri ou une recherche libre.
+   */
+  readonly listMessages: (
+    query?: string,
+    maxMessages?: number
+  ) => Promise<GmailMessage[]>;
+  /**
+   * Répond à un message existant, rend l'identifiant du message envoyé.
+   * L'hôte invalide son propre cache de liste après l'envoi.
+   */
+  readonly sendReply: (messageId: string, text: string) => Promise<string>;
+  /** Envoie un message neuf, rend l'identifiant du message envoyé. */
+  readonly send: (input: {
+    readonly to: string;
+    readonly subject: string;
+    readonly body: string;
+  }) => Promise<string>;
+}
+
+/** Résultat de métadonnées d'une page. */
+export interface PageMeta {
+  readonly title: string;
+  readonly thumbnail?: string;
+}
+
+/**
+ * Recherche web et métadonnées de page, fournies par l'hôte.
+ *
+ * Le noyau garde la clé du moteur de recherche et la garde anti-SSRF. Un module
+ * ne construit ni n'explore d'URL lui-même.
+ */
+export interface ModuleWeb {
+  /** Réponse textuelle du moteur de recherche, déjà mise en forme. */
+  readonly search: (query: string) => Promise<string>;
+  /** Titre et miniature d'une page, ou titre d'erreur explicite. */
+  readonly pageMeta: (url: string) => Promise<PageMeta>;
+}
+
+/** Événement d'agenda, tel que fourni par l'hôte. */
+export interface CalendarEvent {
+  readonly id: string;
+  readonly summary: string;
+  /** Début, ISO ou `AAAA-MM-JJ` pour une journée entière. */
+  readonly start: string;
+  readonly end: string;
+  readonly location?: string;
+  readonly description?: string;
+}
+
+export interface CalendarEventDraft {
+  readonly title: string;
+  readonly start: string;
+  readonly end: string;
+  readonly location?: string | undefined;
+  readonly description?: string | undefined;
+  readonly colorId?: string | undefined;
+}
+
+export interface CalendarEventChanges {
+  readonly title?: string | undefined;
+  readonly description?: string | undefined;
+  readonly location?: string | undefined;
+  readonly colorId?: string | undefined;
+}
+
+/**
+ * Agenda fourni par l'hôte.
+ *
+ * Le noyau garde les jetons OAuth et l'identifiant du calendrier. Un module
+ * demande une plage ou un événement, jamais un accès au compte.
+ */
+export interface ModuleCalendar {
+  /** Événements de la plage `[from, to)`, du plus tôt au plus tard. */
+  readonly list: (range: {
+    readonly from: string;
+    readonly to: string;
+  }) => Promise<CalendarEvent[]>;
+  /** Crée un événement, rend son identifiant. */
+  readonly create: (draft: CalendarEventDraft) => Promise<string>;
+  readonly update: (
+    eventId: string,
+    changes: CalendarEventChanges
+  ) => Promise<void>;
+  readonly remove: (eventId: string) => Promise<void>;
+}
+
+/**
+ * Météo fournie par l'hôte.
+ *
+ * Le noyau garde la clé du fournisseur et sa politique de repli : un module
+ * demande une ville, il ne construit pas d'URL ni ne lit de secret. Absente chez
+ * un hôte sans météo ; les deux méthodes rendent `null` plutôt que de lever.
+ */
+export interface WeatherObservation {
+  readonly city: string;
+  readonly temperatureC: number;
+  readonly feelsLikeC: number;
+  readonly humidity: number;
+  readonly windMs: number;
+  readonly description: string;
+}
+
+/** Prévision ponctuelle pour une date et un lieu. */
+export interface WeatherForecast {
+  /** Horodatage du créneau retenu, au format du fournisseur (`AAAA-MM-JJ HH:mm:ss`). */
+  readonly at: string;
+  readonly temperatureC: number;
+  readonly feelsLikeC: number;
+  readonly description: string;
+}
+
+export interface ModuleWeather {
+  /** Météo actuelle, ou `null` si clé absente, ville inconnue ou erreur. */
+  readonly current: (city: string) => Promise<WeatherObservation | null>;
+  /** Premier créneau du jour demandé pour ce lieu, ou `null`. */
+  readonly forecast: (venue: string, date: string) => Promise<WeatherForecast | null>;
+}
+
+/**
+ * Issue GitHub, telle que fournie par l'hôte.
+ *
+ * Les types appartiennent au contrat pour qu'un module distribué n'importe pas
+ * ceux du noyau. `state` reste une chaîne : GitHub en ajoutera.
+ */
+export interface GithubIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly state: string;
+  readonly url: string;
+  readonly labels: readonly string[];
+}
+
+export interface GithubIssueDraft {
+  readonly title: string;
+  readonly body: string;
+  readonly labels?: readonly string[];
+}
+
+export interface ModuleGithub {
+  /** Le couple jeton et dépôt est-il configuré chez l'hôte ? */
+  readonly isConfigured: () => boolean;
+  /** Dépôt cible (`owner/nom`), ou `null`. */
+  readonly repo: () => string | null;
+  readonly createIssue: (draft: GithubIssueDraft) => Promise<GithubIssue>;
+  readonly listIssues: (options?: {
+    readonly state?: "open" | "closed" | "all";
+    readonly limit?: number;
+  }) => Promise<GithubIssue[]>;
+}
+
+/** Source d'un envoi de brief, reprise telle quelle du noyau. */
+export type BriefSource = "cron" | "page-test" | "interne";
+
+/**
+ * Brief du jour.
+ *
+ * Sa génération agrège plusieurs domaines (météo, agenda, rappels) et reste dans
+ * le noyau : un module ne peut pas la reproduire sans dépendre de tous les
+ * autres. La capacité se limite donc à déclencher l'envoi, avec l'anti-doublon
+ * du noyau.
+ */
+export interface ModuleBrief {
+  readonly run: (
+    source?: BriefSource
+  ) => Promise<{ sent: boolean; devices: number } | { skipped: string }>;
 }
 
 /** Notification poussée par l'hôte vers les appareils de l'utilisateur. */
@@ -158,4 +325,14 @@ export interface ModuleContext {
   readonly notify?: ModuleNotify;
   /** Accès mail, même règle d'optionalité que `ai`. */
   readonly mail?: ModuleMail;
+  /** Météo, même règle d'optionalité que `ai`. */
+  readonly weather?: ModuleWeather;
+  /** Issues GitHub, même règle d'optionalité que `ai`. */
+  readonly github?: ModuleGithub;
+  /** Brief du jour, même règle d'optionalité que `ai`. */
+  readonly brief?: ModuleBrief;
+  /** Agenda, même règle d'optionalité que `ai`. */
+  readonly calendar?: ModuleCalendar;
+  /** Recherche web, même règle d'optionalité que `ai`. */
+  readonly web?: ModuleWeb;
 }

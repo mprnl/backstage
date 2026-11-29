@@ -208,6 +208,50 @@ export const notesStore = jsonStore({
 Le fichier resultant est `data/demo-notes/notes.json`. `legacyPath` permet de
 lire un fichier historique a la racine de `data/` sans le deplacer.
 
+### La decision de stockage (vague 0 de #284)
+
+Le stockage de domaine d'un module est **`jsonStore` du kit**, et rien d'autre.
+Il n'existe pas de `ctx.store` : le contexte expose des moyens d'agir, pas un
+acces au disque. Trois raisons, mesurees sur onze imports de stockage dans les
+modules :
+
+- `jsonStore` fait deja tout ce que les modules demandaient : namespacement,
+  validation Zod en lecture et en ecriture, ecriture atomique, verrou par
+  fichier, base propre quand le fichier est illisible.
+- `legacyPath` couvre les fichiers historiques sans migration de donnees : le
+  module lit et ecrit exactement le fichier que le noyau utilisait avant lui.
+- Un `ctx.store` serait une capacite sans demandeur : aucun module n'a besoin de
+  lire le fichier d'un autre, et le noyau qui partage un domaine avec un module
+  partage un fichier, pas une API.
+
+Consequence : les types de domaine quittent `lib/types/` et vivent dans le
+`schema.ts` du module. Un module distribue n'importe plus `@/lib/types`.
+
+### Les capacites du contexte
+
+Un module ne lit ni variable d'environnement, ni secret, ni disque hors de son
+namespace. Tout ce qui sort du module passe par `ctx`, et chaque capacite est
+optionnelle : un hote qui ne la fournit pas laisse le champ absent, et le module
+doit degrader proprement plutot que d'inventer une reponse.
+
+| Capacite | Ce qu'elle rend | Absente quand |
+| --- | --- | --- |
+| `ctx.log` | log prefixe `[<id>]` | jamais |
+| `ctx.emit` | evenement du bus du noyau | jamais |
+| `ctx.activity` | entree du fil d'activite | hote sans journal |
+| `ctx.ai` | `complete`, `json` | pas de fournisseur IA |
+| `ctx.net` | `isSafeUrl`, `fetchText` (anti-SSRF) | pas d'acces reseau |
+| `ctx.notify` | notification poussee | pas de canal push |
+| `ctx.mail` | `listThreads`, `getThread`, `getMessage` | pas de boite connectee |
+| `ctx.weather` | `current` (observation structuree), `forecast` (lieu, date) | pas de cle meteo |
+| `ctx.github` | `isConfigured`, `repo`, `createIssue`, `listIssues` | pas de jeton GitHub |
+| `ctx.calendar` | `list({ from, to })`, `create`, `update`, `remove` | pas d'agenda connecte |
+| `ctx.web` | `search(query)`, `pageMeta(url)` | pas de moteur de recherche |
+| `ctx.brief` | `run(source)` : envoi du brief du jour, anti-doublon du noyau | hote sans brief |
+
+Une capacite absente se teste en laissant le champ vide dans `createTestContext`,
+puis en verifiant que le module rend une erreur honnete au lieu de lever.
+
 ---
 
 ## 3. Tester

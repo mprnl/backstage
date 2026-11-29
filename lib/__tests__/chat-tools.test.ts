@@ -27,6 +27,7 @@ const mockGoogleActions = {
   fetchGmailMessages: vi.fn(),
   fetchGmailThreads: vi.fn(),
   sendGmailReply: vi.fn(),
+  sendGmailMessage: vi.fn(),
   createGoogleCalendarEvent: vi.fn(),
   fetchGoogleCalendarEvents: vi.fn(),
   updateGoogleCalendarEvent: vi.fn(),
@@ -76,6 +77,53 @@ vi.mock("@/lib/kernel/context", () => ({
         mockGoogleActions.fetchGmailThreads(query, maxThreads),
       getThread: async () => null,
       getMessage: async () => null,
+      listMessages: (query?: string, maxMessages?: number) =>
+        mockGoogleActions.fetchGmailMessages(query, maxMessages),
+      sendReply: (messageId: string, text: string) =>
+        mockGoogleActions.sendGmailReply(messageId, text),
+      send: (input: { to: string; subject: string; body: string }) =>
+        mockGoogleActions.sendGmailMessage(input.to, input.subject, input.body),
+    },
+    calendar: {
+      list: (range: { from: string; to: string }) =>
+        mockGoogleActions.fetchGoogleCalendarEvents(range.from, range.to),
+      create: (draft: {
+        title: string;
+        start: string;
+        end: string;
+        location?: string;
+        description?: string;
+        colorId?: string;
+      }) =>
+        mockGoogleActions.createGoogleCalendarEvent(
+          draft.title,
+          draft.start,
+          draft.end,
+          draft.location,
+          draft.description,
+          draft.colorId
+        ),
+      update: (
+        eventId: string,
+        changes: {
+          title?: string;
+          description?: string;
+          location?: string;
+          colorId?: string;
+        }
+      ) =>
+        mockGoogleActions.updateGoogleCalendarEvent(eventId, {
+          summary: changes.title,
+          description: changes.description,
+          location: changes.location,
+          colorId: changes.colorId,
+        }),
+      remove: (eventId: string) =>
+        mockGoogleActions.deleteGoogleCalendarEvent(eventId),
+    },
+    web: {
+      search: (query: string) => mockStorage.webSearch(query),
+      pageMeta: async () => ({ title: "" }),
     },
   }),
 }));

@@ -1,12 +1,5 @@
 import { z } from "zod";
-import { defineTool, toolEmpty, toolOk } from "@backstage/module-kit";
-
-import {
-  createGoogleCalendarEvent,
-  deleteGoogleCalendarEvent,
-  fetchGoogleCalendarEvents,
-  updateGoogleCalendarEvent,
-} from "@/lib/google-actions";
+import { defineTool, toolEmpty, toolError, toolOk } from "@backstage/module-kit";
 
 /**
  * Google Calendar : creation, modification, suppression et recherche.
@@ -15,10 +8,16 @@ import {
  * comportement historique est conserve, et le module peut retirer cette
  * confirmation par defaut (ADR 0001, decision D). Une provenance contaminee
  * les met en attente.
+ *
+ * Le client Google (jetons OAuth, identifiant de calendrier) reste dans le
+ * noyau, expose ici par `ctx.calendar`. Capacite absente chez un hote sans
+ * agenda connecte : chaque outil le dit alors honnetement.
  */
 
 const COLOR_HELP =
   "Couleur Google Calendar (optionnel). Valeurs : 1=Lavande, 2=Sauge, 3=Raisin, 4=Flamant, 5=Banane, 6=Mandarine, 7=Paon, 8=Graphite, 9=Myrtille, 10=Basilic, 11=Tomate.";
+
+const NO_CALENDAR = "Calendrier indisponible : capacité ctx.calendar absente.";
 
 export const createCalendarEventTool = defineTool({
   name: "create",
@@ -36,15 +35,17 @@ export const createCalendarEventTool = defineTool({
     `Créer l'événement « ${String(args.title ?? "")} » du ${String(
       args.start_time ?? "?"
     )} au ${String(args.end_time ?? "?")}`,
-  run: async (args) => {
-    const eventId = await createGoogleCalendarEvent(
-      args.title,
-      args.start_time,
-      args.end_time,
-      args.location,
-      undefined,
-      args.color_id
-    );
+  run: async (args, ctx) => {
+    if (!ctx.calendar) return toolError(NO_CALENDAR);
+
+    const eventId = await ctx.calendar.create({
+      title: args.title,
+      start: args.start_time,
+      end: args.end_time,
+      location: args.location,
+      description: undefined,
+      colorId: args.color_id,
+    });
     const color = args.color_id ? " Couleur appliquee." : "";
     return toolOk(
       `Evenement "${args.title}" cree dans Google Calendar (id: ${eventId}).${color}`
@@ -69,9 +70,11 @@ export const updateCalendarEventTool = defineTool({
     `Modifier l'événement ${String(args.event_id ?? "?")}${
       args.title ? ` → « ${String(args.title)} »` : ""
     }`,
-  run: async (args) => {
-    await updateGoogleCalendarEvent(args.event_id, {
-      summary: args.title,
+  run: async (args, ctx) => {
+    if (!ctx.calendar) return toolError(NO_CALENDAR);
+
+    await ctx.calendar.update(args.event_id, {
+      title: args.title,
       description: args.description,
       location: args.location,
       colorId: args.color_id,
@@ -90,8 +93,10 @@ export const deleteCalendarEventTool = defineTool({
   sideEffect: "external",
   requiresConfirmation: false,
   describeAction: (args) => `Supprimer l'événement ${String(args.event_id ?? "?")}`,
-  run: async (args) => {
-    await deleteGoogleCalendarEvent(args.event_id);
+  run: async (args, ctx) => {
+    if (!ctx.calendar) return toolError(NO_CALENDAR);
+
+    await ctx.calendar.remove(args.event_id);
     return toolOk(`Evenement supprime du Google Calendar (id: ${args.event_id}).`);
   },
 });
@@ -104,11 +109,13 @@ export const searchCalendarEventsTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
+  run: async (args, ctx) => {
+    if (!ctx.calendar) return toolError(NO_CALENDAR);
+
     const days = args.days ?? 30;
     const timeMin = new Date().toISOString();
     const timeMax = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-    const events = await fetchGoogleCalendarEvents(timeMin, timeMax);
+    const events = await ctx.calendar.list({ from: timeMin, to: timeMax });
     if (events.length === 0) return toolEmpty("Aucun evenement trouve dans le calendrier.");
 
     return toolOk(

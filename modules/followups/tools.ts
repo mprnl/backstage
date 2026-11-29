@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { defineTool, toolError, toolOk, verifyWrite } from "@backstage/module-kit";
+import { newId } from "@backstage/module-kit/storage-core";
 
-import { addIntention, getIntentions } from "@/lib/storage";
+import type { Intention } from "./schema";
+import { intentionsStore } from "./store";
 
 /**
  * Programmation d'une relance (intention).
@@ -26,14 +28,20 @@ export const scheduleFollowupTool = defineTool({
   describeAction: (args) =>
     `Programmer une relance « ${String(args.subject ?? "")} » pour le ${String(args.due_at ?? "?")}`,
   run: async (args) => {
-    const intention = await addIntention({
-      subject: args.subject,
-      message: args.message,
+    const intention: Intention = {
+      id: newId(),
+      subject: args.subject.trim(),
+      message: args.message?.trim() || undefined,
       dueAt: args.due_at,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    await intentionsStore.mutate((data) => {
+      data.intentions.unshift(intention);
     });
 
     const problem = await verifyWrite(`la relance "${intention.subject}"`, async () => {
-      const after = await getIntentions();
+      const after = await intentionsStore.read();
       return after.intentions.some((entry) => entry.id === intention.id);
     });
     if (problem) return toolError(problem);
