@@ -1,71 +1,118 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  assertToolEmpty,
+  assertToolError,
+  assertToolOk,
+  createTestContext,
+  expectValidModule,
+  runTool,
+} from "@backstage/module-kit/testing";
+
+import module from "../module";
+import { createGithubIssueTool, listGithubIssuesTool } from "../tools";
+
+const repo = "mprnl/backstage";
 
 const github = {
-  GITHUB_ISSUE_LABELS: ["bug", "enhancement", "documentation"] as const,
-  createGithubIssue: vi.fn(),
-  listGithubIssues: vi.fn(),
-  getGithubRepo: vi.fn(() => "owner/repo"),
-  isGithubConfigured: vi.fn(() => true),
+  isConfigured: () => true,
+  repo: () => repo,
+  createIssue: async (draft: { title: string; body: string; labels?: readonly string[] }) => ({
+    number: 42,
+    title: draft.title,
+    state: "open",
+    url: `https://github.com/${repo}/issues/42`,
+    labels: draft.labels ?? [],
+  }),
+  listIssues: async () => [],
 };
 
-vi.mock("@/lib/github-actions", () => github);
+const ctx = createTestContext({ moduleId: "github", github });
 
-const { createGithubIssueTool, listGithubIssuesTool } = await import("@/modules/github/tools");
-
-const ctx = { moduleId: "github", log: () => {}, emit: () => {} };
-
-describe("outils GitHub", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    github.isGithubConfigured.mockReturnValue(true);
+describe("outil creation d'issue", () => {
+  it("declare un manifeste valide", () => {
+    expect(() => expectValidModule(module)).not.toThrow();
   });
 
-  it("cree une issue et annonce l'URL renvoyee", async () => {
-    github.createGithubIssue.mockResolvedValue({
-      number: 12,
-      url: "https://github.com/owner/repo/issues/12",
-      title: "Bug de sync",
-      state: "open",
-      labels: ["bug"],
-    });
-
-    const result = await createGithubIssueTool.run(
-      { title: "Bug de sync", body: "Etapes", labels: ["bug"] },
-      ctx
+  it("cree une issue et annonce son URL", async () => {
+    const result = assertToolOk(
+      await runTool(
+        createGithubIssueTool,
+        { title: "Bug du chat", body: "Le chat ne repond plus.", labels: ["bug"] },
+        ctx
+      )
     );
+    expect(result.text).toContain("Issue #42 creee sur mprnl/backstage");
+    expect(result.text).toContain("https://github.com/mprnl/backstage/issues/42");
+    expect(result.text).toContain("Libelles : bug");
+  });
 
-    expect(result.status).toBe("ok");
-    expect(result.text).toContain("#12");
-    expect(result.text).toContain("https://github.com/owner/repo/issues/12");
+  it("rejette un libelle inconnu avant tout appel", () => {
+    const parsed = createGithubIssueTool.params.safeParse({
+      title: "Bug du chat",
+      body: "Corps.",
+      labels: ["urgent"],
+    });
+    expect(parsed.success).toBe(false);
   });
 
   it("signale une configuration absente", async () => {
-    github.isGithubConfigured.mockReturnValue(false);
-    const result = await createGithubIssueTool.run({ title: "T", body: "B" }, ctx);
-    expect(result.status).toBe("error");
-    expect(result.text).toContain("GitHub non configure");
-    expect(github.createGithubIssue).not.toHaveBeenCalled();
-  });
-
-  it("liste les issues", async () => {
-    github.listGithubIssues.mockResolvedValue([
-      { number: 3, url: "", title: "Idee", state: "open", labels: ["enhancement"] },
-    ]);
-
-    const result = await listGithubIssuesTool.run({}, ctx);
-    expect(result.status).toBe("ok");
-    expect(result.text).toContain("#3 [open] Idee (enhancement)");
-  });
-
-  it("rend un resultat vide quand aucune issue ne correspond", async () => {
-    github.listGithubIssues.mockResolvedValue([]);
-    const result = await listGithubIssuesTool.run({ state: "closed" }, ctx);
-    expect(result.status).toBe("empty");
-    expect(result.text).toContain("Aucune issue closed");
+    const unconfigured = createTestContext({
+      moduleId: "github",
+      github: { ...github, isConfigured: () => false },
+    });
+    assertToolError(
+      await runTool(createGithubIssueTool, { title: "Bug", body: "Corps." }, unconfigured),
+      /GitHub non configure/
+    );
   });
 
   it("exige un titre et un corps", () => {
     expect(createGithubIssueTool.params.safeParse({ title: "", body: "B" }).success).toBe(false);
     expect(createGithubIssueTool.params.safeParse({ title: "T", body: "" }).success).toBe(false);
+  });
+
+  it("signale une capacite github absente de l'hote", async () => {
+    const noGithub = createTestContext({ moduleId: "github" });
+    assertToolError(
+      await runTool(createGithubIssueTool, { title: "Bug", body: "Corps." }, noGithub),
+      /GitHub non configure/
+    );
+  });
+});
+
+describe("outil liste d'issues", () => {
+  it("rend le statut empty quand le depot n'a rien", async () => {
+    const result = assertToolEmpty(
+      await runTool(listGithubIssuesTool, { state: "open" }, ctx)
+    );
+    expect(result.text).toBe("Aucune issue open sur mprnl/backstage.");
+  });
+
+  it("liste les issues renvoyees par l'hote", async () => {
+    const populated = createTestContext({
+      moduleId: "github",
+      github: {
+        ...github,
+        listIssues: async () => [
+          {
+            number: 7,
+            title: "Ecran blanc",
+            state: "open",
+            url: "https://github.com/mprnl/backstage/issues/7",
+            labels: ["bug"],
+          },
+        ],
+      },
+    });
+    const result = assertToolOk(await runTool(listGithubIssuesTool, {}, populated));
+    expect(result.text).toBe("- #7 [open] Ecran blanc (bug)");
+  });
+
+  it("signale une configuration absente", async () => {
+    const noGithub = createTestContext({ moduleId: "github" });
+    assertToolError(
+      await runTool(listGithubIssuesTool, {}, noGithub),
+      /GitHub non configure/
+    );
   });
 });

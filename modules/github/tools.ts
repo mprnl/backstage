@@ -1,22 +1,17 @@
 import { z } from "zod";
 import { defineTool, toolEmpty, toolError, toolOk } from "@backstage/module-kit";
 
-import {
-  GITHUB_ISSUE_LABELS,
-  createGithubIssue,
-  getGithubRepo,
-  isGithubConfigured,
-  listGithubIssues,
-} from "@/lib/github-actions";
-
 /**
- * Issues GitHub du depot fixe par `GITHUB_REPO`.
+ * Issues GitHub du depot fixe par l'hote (`GITHUB_REPO`).
  *
- * `create_issue` est un effet `external`, mais sans confirmation explicite :
- * c'est le comportement historique, le depot et le jeton sont deja bornes. Le
- * module peut retirer la confirmation par defaut (ADR 0001, decision D), pas
- * le noyau.
+ * Le jeton et le depot ne sont pas connus du module : il passe par `ctx.github`,
+ * absent chez un hote non configure. `create_issue` est un effet `external`,
+ * mais sans confirmation explicite : c'est le comportement historique, le depot
+ * et le jeton sont deja bornes. Le module peut retirer la confirmation par
+ * defaut (ADR 0001, decision D), pas le noyau.
  */
+
+const ISSUE_LABELS = ["bug", "enhancement", "documentation"] as const;
 
 const NOT_CONFIGURED =
   "GitHub non configure : GITHUB_TOKEN et GITHUB_REPO doivent etre definis dans .env.local.";
@@ -32,19 +27,19 @@ export const createGithubIssueTool = defineTool({
   params: z.object({
     title: z.string().trim().min(1, "Titre de l'issue requis"),
     body: z.string().trim().min(1, "Corps de l'issue requis"),
-    labels: z.array(z.enum(GITHUB_ISSUE_LABELS)).optional(),
+    labels: z.array(z.enum(ISSUE_LABELS)).optional(),
   }),
   sideEffect: "external",
   requiresConfirmation: false,
-  run: async (args) => {
-    if (!isGithubConfigured()) return toolError(NOT_CONFIGURED);
+  run: async (args, ctx) => {
+    if (!ctx.github?.isConfigured()) return toolError(NOT_CONFIGURED);
 
-    const issue = await createGithubIssue({
+    const issue = await ctx.github.createIssue({
       title: args.title,
       body: args.body,
       labels: args.labels,
     });
-    const repo = getGithubRepo() ?? "le depot configure";
+    const repo = ctx.github.repo() ?? "le depot configure";
     const labels = issue.labels.length > 0 ? `\nLibelles : ${issue.labels.join(", ")}` : "";
     return toolOk(
       `Issue #${issue.number} creee sur ${repo} : ${issue.title}\n${issue.url}${labels}`
@@ -62,12 +57,12 @@ export const listGithubIssuesTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    if (!isGithubConfigured()) return toolError(NOT_CONFIGURED);
+  run: async (args, ctx) => {
+    if (!ctx.github?.isConfigured()) return toolError(NOT_CONFIGURED);
 
     const state = args.state ?? "open";
-    const issues = await listGithubIssues({ state, limit: args.limit });
-    const repo = getGithubRepo() ?? "le depot configure";
+    const issues = await ctx.github.listIssues({ state, limit: args.limit });
+    const repo = ctx.github.repo() ?? "le depot configure";
     if (issues.length === 0) return toolEmpty(`Aucune issue ${state} sur ${repo}.`);
 
     return toolOk(
