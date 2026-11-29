@@ -79,7 +79,6 @@ module.exports = {
         "  - concerts : types et stockage du noyau (#255)\n" +
         "  - daily-brief : job et stockage du noyau (#255)\n" +
         "  - emails : actions Gmail du noyau (#255)\n" +
-        "  - followups : types et stockage du noyau (#255)\n" +
         "  - github : client GitHub du noyau (#255)\n" +
         "  - photo : types et stockage du noyau (#255)\n" +
         "  - reminders : types, stockage et notifications (#255)\n" +
@@ -90,7 +89,7 @@ module.exports = {
       from: {
         path: "^modules/",
         pathNot:
-          "^modules/(calendar|concerts|daily-brief|emails|followups|github|photo|reminders|schedule|weather|web)/",
+          "^modules/(calendar|concerts|daily-brief|emails|github|photo|reminders|schedule|weather|web)/",
       },
       to: { path: "^(lib|app|components)/" },
     },
