@@ -23,7 +23,7 @@ export default defineModule({
   description:
     "Google Calendar : création, modification, suppression et recherche d'événements, avec couleur optionnelle.",
   dependencies: [],
-  capabilities: { network: ["www.googleapis.com"], filesystem: "module-data" },
+  capabilities: {},
   tools: [
     createCalendarEventTool,
     updateCalendarEventTool,
