@@ -5,9 +5,10 @@ import { getWeatherTool } from "./tools";
 /**
  * Module Meteo.
  *
- * Quatrieme module migre, sans modification du noyau : le contrat suffit. La
- * lecture OpenWeatherMap reste dans le noyau jusqu'a la migration du domaine
- * concerts.
+ * Le module ne parle plus au fournisseur : il consomme la capacite
+ * optionnelle `ctx.weather` du kit, que le noyau implemente (cle, URL, repli).
+ * Il ne declare donc ni `network` ni `env` : sans la capacite, l'outil degrade
+ * proprement au lieu de lire un secret.
  */
 export default defineModule({
   id: "weather",
@@ -16,8 +17,8 @@ export default defineModule({
   label: "Météo",
   selectionDescription: "Météo actuelle d'une ville.",
   description:
-    "Température, ressenti, humidité et vent pour une ville, via OpenWeatherMap.",
+    "Température, ressenti, humidité et vent pour une ville, via la capacité météo de l'hôte.",
   dependencies: [],
-  capabilities: { network: ["api.openweathermap.org"], env: ["OPENWEATHERMAP_API_KEY"] },
+  capabilities: {},
   tools: [getWeatherTool],
 });

@@ -1,14 +1,31 @@
 import { z } from "zod";
-import { defineTool, toolError, toolOk } from "@backstage/module-kit";
+import {
+  defineTool,
+  toolError,
+  toolOk,
+  type WeatherObservation,
+} from "@backstage/module-kit";
 
-import { getWeather } from "@/lib/weather";
+/** Texte multi-lignes rendu au modele depuis une observation du noyau. */
+function formatObservation(observation: WeatherObservation): string {
+  return [
+    `${observation.city} : ${observation.temperatureC}°C (ressenti ${observation.feelsLikeC}°C)`,
+    observation.description,
+    `Humidité : ${observation.humidity}%`,
+    `Vent : ${observation.windMs} m/s`,
+  ]
+    .filter((line) => line.length > 0)
+    .join("\n");
+}
 
 /**
  * Meteo actuelle d'une ville.
  *
- * Le resultat vient d'OpenWeatherMap : il est declare `untrusted`, donc un
- * tour qui le lit contamine les ecritures suivantes. La lecture vit dans le
- * noyau (`lib/weather.ts`), hors du stockage.
+ * Le noyau fournit `ctx.weather` : il garde la cle du fournisseur, construit
+ * l'URL et absorbe les erreurs. Le resultat vient d'OpenWeatherMap, il reste
+ * declare `untrusted`, donc un tour qui le lit contamine les ecritures
+ * suivantes. Capacite absente ou observation nulle : le module le dit, il
+ * n'invente pas de meteo.
  */
 export const getWeatherTool = defineTool({
   name: "get",
@@ -19,14 +36,16 @@ export const getWeatherTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    const result = await getWeather(args.city);
-    // `getWeather` encode ses echecs dans le texte (cle absente, ville
-    // inconnue, erreur API) : sans ce test, ils seraient annonces comme un
-    // succes au modele.
-    if (result.startsWith("Erreur") || result.includes("introuvable")) {
-      return toolError(result);
+  run: async (args, ctx) => {
+    if (!ctx.weather) {
+      return toolError("Meteo indisponible : capacité ctx.weather absente.");
     }
-    return toolOk(result);
+
+    const observation = await ctx.weather.current(args.city);
+    if (!observation) {
+      return toolError(`Meteo indisponible pour "${args.city}".`);
+    }
+
+    return toolOk(formatObservation(observation));
   },
 });
