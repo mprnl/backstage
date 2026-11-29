@@ -1,15 +1,16 @@
 import { z } from "zod";
 import { defineTool, toolEmpty, toolError, toolOk } from "@backstage/module-kit";
 
-import { fetchPageMeta, webSearch } from "@/lib/storage";
-
 /**
  * Recherche web et metadonnees de page.
  *
  * Les deux resultats sont du contenu tiers : `trust: "untrusted"`. La garde
- * anti-SSRF (`isSafeFetchUrl`, redirections re-verifiees) reste dans
- * `lib/web.ts` ; le module se contente de classer le resultat.
+ * anti-SSRF, les clients Brave / DuckDuckGo et la cle du moteur restent dans le
+ * noyau, exposes par la capacite `ctx.web` ; le module se contente de classer le
+ * resultat. Sans `ctx.web`, il le dit au lieu d'inventer une reponse vide.
  */
+
+const WEB_ABSENT = "Recherche web indisponible : capacite ctx.web absente.";
 
 export const webSearchTool = defineTool({
   name: "search",
@@ -20,8 +21,10 @@ export const webSearchTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    const text = (await webSearch(args.query)).trim();
+  run: async (args, ctx) => {
+    if (!ctx.web) return toolError(WEB_ABSENT);
+
+    const text = (await ctx.web.search(args.query)).trim();
     const lower = text.toLowerCase();
     if (!text || lower.startsWith("aucun") || lower.includes(": aucun")) {
       return toolEmpty(text || `Recherche web pour "${args.query}" : aucun resultat trouve.`);
@@ -38,11 +41,20 @@ export const pageMetaTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
-    const meta = await fetchPageMeta(args.url);
+  run: async (args, ctx) => {
+    if (!ctx.web) return toolError(WEB_ABSENT);
+
+    let meta: { title: string; thumbnail?: string };
+    try {
+      meta = await ctx.web.pageMeta(args.url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      return toolError(message || "Impossible de recuperer la page.");
+    }
+
     const title = meta.title.trim();
 
-    // `fetchPageMeta` encode ses echecs dans le titre.
+    // L'hote encode ses echecs dans le titre.
     if (!title || title.startsWith("URL non autorisée") || title.startsWith("Impossible de récupérer")) {
       return toolError(title || "Impossible de recuperer la page.");
     }
