@@ -23,7 +23,7 @@ import {
 } from "@/lib/github-actions";
 import { sendPushToAll } from "@/lib/push-dispatch";
 import { logActivity } from "@/lib/storage";
-import { isSafeFetchUrl, safeFetchText } from "@/lib/web";
+import { fetchPageMeta, isSafeFetchUrl, safeFetchText, webSearch } from "@/lib/web";
 import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
@@ -147,6 +147,10 @@ export function createModuleContext(
           colorId: changes.colorId,
         }),
       remove: (eventId) => deleteGoogleCalendarEvent(eventId),
+    },
+    web: {
+      search: (query) => webSearch(query),
+      pageMeta: (url) => fetchPageMeta(url),
     },
     weather: {
       current: (city) => fetchWeatherObservation(city),
