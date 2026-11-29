@@ -1,58 +1,206 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
+import {
+  assertToolEmpty,
+  assertToolError,
+  assertToolOk,
+  createTestContext,
+  expectValidModule,
+  runTool,
+  withTempDataDir,
+} from "@backstage/module-kit/testing";
+import type { ModuleWeather, ModuleWeb } from "@backstage/module-kit";
 
-const storage = {
-  getConcerts: vi.fn(),
-  prepareConcert: vi.fn(),
-};
+import module from "../module";
+import { concertsStore } from "../store";
+import { listConcertsTool, prepareConcertTool } from "../tools";
 
-vi.mock("@/lib/storage", () => storage);
+function weatherStub(
+  forecast: ModuleWeather["forecast"]
+): ModuleWeather {
+  return {
+    current: async () => null,
+    forecast,
+  };
+}
 
-const { listConcertsTool, prepareConcertTool } = await import("@/modules/concerts/tools");
+function webStub(search: ModuleWeb["search"]): ModuleWeb {
+  return {
+    search,
+    pageMeta: async () => ({ title: "Salle" }),
+  };
+}
 
-const ctx = { moduleId: "concerts", log: () => {}, emit: () => {} };
-
-describe("outils concerts", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
+describe("module concerts", () => {
+  it("passe les regles de manifeste du noyau", () => {
+    expectValidModule(module);
   });
 
-  it("liste les concerts suivis", async () => {
-    storage.getConcerts.mockResolvedValue({
-      events: [{ artist: "Muse", venue: "Zenith", date: "2026-11-20", status: "upcoming" }],
+  it("declare ses deux outils avec leur effet", () => {
+    expect(module.tools?.map((tool) => tool.name)).toEqual(["list", "prepare"]);
+    expect(listConcertsTool.sideEffect).toBe("read");
+    expect(prepareConcertTool.sideEffect).toBe("read");
+  });
+
+  it("lit le fichier historique, sans deplacement", () => {
+    expect(concertsStore.path).toBe("concerts.json");
+  });
+});
+
+describe("outil list", () => {
+  it("cree le jeu par defaut a la premiere lecture", async () => {
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({ moduleId: "concerts" });
+      const result = assertToolOk(await runTool(listConcertsTool, {}, ctx));
+
+      expect(result.text).toContain("Muse @ Accor Arena");
+      expect(result.text).toContain("[shooted]");
+      expect(result.text.split("\n")).toHaveLength(8);
     });
-    const result = await listConcertsTool.run({}, ctx);
-    expect(result.status).toBe("ok");
-    expect(result.text).toContain("Muse @ Zenith");
   });
 
-  it("rend un resultat vide sans concert", async () => {
-    storage.getConcerts.mockResolvedValue({ events: [] });
-    const result = await listConcertsTool.run({}, ctx);
-    expect(result.status).toBe("empty");
-  });
+  it("dit qu'il n'y a rien plutot que d'inventer", async () => {
+    await withTempDataDir(async () => {
+      await concertsStore.write({ events: [] });
 
-  it("prepare un concert", async () => {
-    storage.prepareConcert.mockResolvedValue({
-      weather: "12°C",
-      venueInfo: "Zenith",
-      checklist: ["Batteries"],
-      travelTips: ["Partir tot"],
+      const ctx = createTestContext({ moduleId: "concerts" });
+      const result = assertToolEmpty(await runTool(listConcertsTool, {}, ctx));
+      expect(result.text).toContain("Aucun concert");
     });
-    const result = await prepareConcertTool.run({ concertId: "c1" }, ctx);
-    expect(result.status).toBe("ok");
-    expect(result.text).toContain("12°C");
-    expect(result.text).toContain("Zenith");
-    expect(result.text).toContain("Batteries");
+  });
+});
+
+describe("outil prepare", () => {
+  it("combine meteo, infos salle, checklist et conseils", async () => {
+    await withTempDataDir(async () => {
+      const searched: string[] = [];
+      let receivedVenue = "";
+      let receivedDate = "";
+
+      const ctx = createTestContext({
+        moduleId: "concerts",
+        weather: weatherStub(async (venue, date) => {
+          receivedVenue = venue;
+          receivedDate = date;
+          return {
+            at: "2026-07-15 15:00:00",
+            temperatureC: 21,
+            feelsLikeC: 19,
+            description: "ciel dégagé",
+          };
+        }),
+        web: webStub(async (query) => {
+          searched.push(query);
+          return "Accor Arena : 20 000 places, fosse debout.";
+        }),
+      });
+
+      const result = assertToolOk(
+        await runTool(prepareConcertTool, { concertId: "1" }, ctx)
+      );
+
+      expect(receivedVenue).toBe("Accor Arena");
+      expect(receivedDate).toBe("2026-07-15");
+      expect(searched).toEqual([
+        "caractéristiques salle de concert Accor Arena capacité fosse photo",
+      ]);
+
+      expect(result.text).toContain(
+        "**Météo :** 21°C (ressenti 19°C), ciel dégagé"
+      );
+      expect(result.text).toContain(
+        "**Infos salle :** Accor Arena : 20 000 places, fosse debout."
+      );
+      expect(result.text).toContain("**Checklist sac photo :**");
+      expect(result.text).toContain("Boîtier principal");
+      expect(result.text).toContain("**Conseils trajet :**");
+      expect(result.text).toContain(
+        "Arriver 1h30 avant l'ouverture des portes"
+      );
+    });
+  });
+
+  it("annonce la meteo indisponible quand l'hote n'en fournit pas", async () => {
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({
+        moduleId: "concerts",
+        web: webStub(async () => "Salle connue."),
+      });
+
+      const result = assertToolOk(
+        await runTool(prepareConcertTool, { concertId: "1" }, ctx)
+      );
+      expect(result.text).toContain("**Météo :** Météo non disponible");
+    });
+  });
+
+  it("annonce la meteo indisponible quand la prevision est nulle", async () => {
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({
+        moduleId: "concerts",
+        weather: weatherStub(async () => null),
+        web: webStub(async () => "Salle connue."),
+      });
+
+      const result = assertToolOk(
+        await runTool(prepareConcertTool, { concertId: "1" }, ctx)
+      );
+      expect(result.text).toContain("**Météo :** Météo non disponible");
+    });
+  });
+
+  it("degrade la meteo au lieu d'echouer quand l'hote leve", async () => {
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({
+        moduleId: "concerts",
+        weather: weatherStub(async () => {
+          throw new Error("quota depasse");
+        }),
+        web: webStub(async () => "Salle connue."),
+      });
+
+      const result = assertToolOk(
+        await runTool(prepareConcertTool, { concertId: "1" }, ctx)
+      );
+      expect(result.text).toContain("**Météo :** Météo non disponible");
+      expect(ctx.logs.some((line) => line.level === "warn")).toBe(true);
+    });
+  });
+
+  it("annonce la recherche web indisponible quand la capacite manque", async () => {
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({
+        moduleId: "concerts",
+        weather: weatherStub(async () => ({
+          at: "2026-07-15 15:00:00",
+          temperatureC: 21,
+          feelsLikeC: 19,
+          description: "ciel dégagé",
+        })),
+      });
+
+      const result = assertToolOk(
+        await runTool(prepareConcertTool, { concertId: "1" }, ctx)
+      );
+      expect(result.text).toContain(
+        "**Infos salle :** Recherche web indisponible."
+      );
+    });
   });
 
   it("signale un concert introuvable", async () => {
-    storage.prepareConcert.mockRejectedValue(new Error("Concert introuvable"));
-    const result = await prepareConcertTool.run({ concertId: "absent" }, ctx);
-    expect(result.status).toBe("error");
-    expect(result.text).toContain("Concert introuvable");
+    await withTempDataDir(async () => {
+      const ctx = createTestContext({ moduleId: "concerts" });
+      const result = assertToolError(
+        await runTool(prepareConcertTool, { concertId: "absent" }, ctx),
+        /Erreur : Concert absent introuvable/
+      );
+      expect(result.text).toContain("introuvable");
+    });
   });
 
-  it("exige un identifiant de concert", () => {
-    expect(prepareConcertTool.params.safeParse({ concertId: " " }).success).toBe(false);
+  it("refuse un identifiant vide sans lire le store", () => {
+    expect(prepareConcertTool.params.safeParse({ concertId: " " }).success).toBe(
+      false
+    );
   });
 });

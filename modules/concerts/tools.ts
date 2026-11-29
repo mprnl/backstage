@@ -1,14 +1,97 @@
 import { z } from "zod";
-import { defineTool, toolEmpty, toolError, toolOk } from "@backstage/module-kit";
+import {
+  defineTool,
+  toolEmpty,
+  toolError,
+  toolOk,
+  type ModuleContext,
+} from "@backstage/module-kit";
 
-import { getConcerts, prepareConcert } from "@/lib/storage";
+import { concertsStore } from "./store";
+import type { ConcertEvent, ConcertPrep } from "./schema";
 
 /**
  * Concerts : liste locale et preparation terrain.
  *
  * `prepare` combine deux lectures externes (meteo et infos salle via recherche
- * web) : les deux outils sont donc `trust: "untrusted"`. Aucune ecriture.
+ * web) fournies par le contexte du noyau : les deux outils sont donc
+ * `trust: "untrusted"`. Aucune ecriture.
  */
+
+const WEATHER_UNAVAILABLE = "Météo non disponible";
+const WEB_UNAVAILABLE = "Recherche web indisponible.";
+
+/** Checklist photo fixe : le contenu ne depend d'aucune donnee du concert. */
+const photoChecklist = [
+  `📷 Boîtier principal (vérifier batterie + carte mémoire)`,
+  `📷 Boîtier secondaire (si applicable)`,
+  `🔭 Objectif 24-70mm f/2.8 (standard concert)`,
+  `🔭 Objectif 70-200mm f/2.8 (zoom)`,
+  `🔭 Objectif grand-angle 16-35mm (si fosse)`,
+  `⚡ Batteries supplémentaires (×2 minimum)`,
+  `💾 Cartes mémoire formatées (×3 minimum)`,
+  `🎒 Sac photo adapté (vérifier poids)`,
+  `🎟️ Accréditation / Pass imprimé`,
+  `🆔 Pièce d'identité`,
+  `💧 Bouteille d'eau`,
+  `🔦 Lampe torche (si salle sombre)`,
+];
+
+const travelTips = [
+  `Arriver 1h30 avant l'ouverture des portes`,
+  `Vérifier les restrictions (sac, flash, monopode)`,
+  `Repérer la fosse photo et les zones autorisées`,
+  `Prévoir des bouchons d'oreilles`,
+];
+
+/**
+ * Meteo du lieu a la date du concert.
+ *
+ * Absence de capacite, `null` et echec de l'hote se disent de la meme facon :
+ * une preparation ne doit pas echouer parce que la meteo manque.
+ */
+async function describeWeather(
+  ctx: ModuleContext,
+  concert: ConcertEvent
+): Promise<string> {
+  if (!ctx.weather) return WEATHER_UNAVAILABLE;
+
+  try {
+    const forecast = await ctx.weather.forecast(concert.venue, concert.date);
+    if (!forecast) return WEATHER_UNAVAILABLE;
+
+    return `${forecast.temperatureC}°C (ressenti ${forecast.feelsLikeC}°C), ${forecast.description}`;
+  } catch (error) {
+    ctx.log("warn", "meteo indisponible pour la preparation", error);
+    return WEATHER_UNAVAILABLE;
+  }
+}
+
+/** Infos salle : capacite, fosse, contraintes photo. */
+async function describeVenue(
+  ctx: ModuleContext,
+  concert: ConcertEvent
+): Promise<string> {
+  if (!ctx.web) return WEB_UNAVAILABLE;
+
+  return ctx.web.search(
+    `caractéristiques salle de concert ${concert.venue} capacité fosse photo`
+  );
+}
+
+async function prepare(concertId: string, ctx: ModuleContext): Promise<ConcertPrep> {
+  const data = await concertsStore.read();
+  const concert = data.events.find((event) => event.id === concertId);
+  if (!concert) throw new Error(`Concert ${concertId} introuvable`);
+
+  return {
+    weather: await describeWeather(ctx, concert),
+    venueInfo: await describeVenue(ctx, concert),
+    checklist: [...photoChecklist],
+    travelTips: [...travelTips],
+  };
+}
+
 export const listConcertsTool = defineTool({
   name: "list",
   description:
@@ -17,7 +100,7 @@ export const listConcertsTool = defineTool({
   sideEffect: "read",
   trust: "untrusted",
   run: async () => {
-    const data = await getConcerts();
+    const data = await concertsStore.read();
     if (data.events.length === 0) return toolEmpty("Aucun concert enregistre.");
 
     return toolOk(
@@ -42,9 +125,9 @@ export const prepareConcertTool = defineTool({
   }),
   sideEffect: "read",
   trust: "untrusted",
-  run: async (args) => {
+  run: async (args, ctx) => {
     try {
-      const prep = await prepareConcert(args.concertId);
+      const prep = await prepare(args.concertId, ctx);
       return toolOk(
         [
           `**Météo :** ${prep.weather}`,
