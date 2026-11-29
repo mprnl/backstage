@@ -5,6 +5,16 @@ import type {
   GoogleCalendarEvent as CalendarEventItem,
 } from "@/lib/types";
 import { googleFetch } from "./google-fetch";
+import { invalidateServerCachePattern } from "./server-cache";
+
+/**
+ * Un envoi change la liste des derniers messages. Le cache de liste vit dans
+ * la route `/api/gmail` ; c'est l'ecrivain qui l'invalide, pour qu'un module
+ * n'ait pas a connaitre une cle de cache du noyau.
+ */
+function invalidateGmailListCache(): void {
+  invalidateServerCachePattern(/^gmail:list/);
+}
 
 type GmailHeader = { name?: string; value?: string };
 type GmailPart = { mimeType?: string; body?: { data?: string }; parts?: GmailPart[] };
@@ -425,6 +435,7 @@ export async function sendGmailReply(emailId: string, responseText: string): Pro
     }
   );
 
+  invalidateGmailListCache();
   return sent.id ?? "";
 }
 
@@ -448,6 +459,7 @@ export async function sendGmailMessage(
     }
   );
 
+  invalidateGmailListCache();
   return sent.id ?? "";
 }
 
