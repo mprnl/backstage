@@ -208,6 +208,25 @@ export const notesStore = jsonStore({
 Le fichier resultant est `data/demo-notes/notes.json`. `legacyPath` permet de
 lire un fichier historique a la racine de `data/` sans le deplacer.
 
+### La decision de stockage (vague 0 de #284)
+
+Le stockage de domaine d'un module est **`jsonStore` du kit**, et rien d'autre.
+Il n'existe pas de `ctx.store` : le contexte expose des moyens d'agir, pas un
+acces au disque. Trois raisons, mesurees sur onze imports de stockage dans les
+modules :
+
+- `jsonStore` fait deja tout ce que les modules demandaient : namespacement,
+  validation Zod en lecture et en ecriture, ecriture atomique, verrou par
+  fichier, base propre quand le fichier est illisible.
+- `legacyPath` couvre les fichiers historiques sans migration de donnees : le
+  module lit et ecrit exactement le fichier que le noyau utilisait avant lui.
+- Un `ctx.store` serait une capacite sans demandeur : aucun module n'a besoin de
+  lire le fichier d'un autre, et le noyau qui partage un domaine avec un module
+  partage un fichier, pas une API.
+
+Consequence : les types de domaine quittent `lib/types/` et vivent dans le
+`schema.ts` du module. Un module distribue n'importe plus `@/lib/types`.
+
 ---
 
 ## 3. Tester
