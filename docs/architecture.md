@@ -705,6 +705,8 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.calendar.list({ from, to })` | événements de la plage, `id`, `summary`, `start`, `end`, lieu | le module refuse de lire l'agenda |
 | `ctx.calendar.create({ title, start, end, location?, description?, colorId? })` | identifiant de l'événement créé | le module refuse de créer |
 | `ctx.calendar.update(id, changes)` / `ctx.calendar.remove(id)` | modification ou suppression | idem |
+| `ctx.web.search(query)` | réponse textuelle du moteur de recherche | le module refuse la recherche |
+| `ctx.web.pageMeta(url)` | titre et miniature d'une page, garde anti-SSRF du noyau | idem |
 
 `net`, `ai`, `notify`, `mail`, `weather`, `github` et `brief` sont optionnelles
 dans le type : un contexte de test peut rester minimal, mais un module doit
