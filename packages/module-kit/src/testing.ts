@@ -14,6 +14,7 @@ import type {
   ModuleNet,
   ModuleNotifyInput,
   ModuleWeather,
+  ModuleWeb,
 } from "./context";
 import { assertModuleManifest } from "./manifest";
 import { defineModule, type ModuleDefinition } from "./module";
@@ -59,6 +60,7 @@ export interface TestContextOptions {
   readonly github?: ModuleGithub;
   readonly brief?: ModuleBrief;
   readonly calendar?: ModuleCalendar;
+  readonly web?: ModuleWeb;
 }
 
 /**
@@ -108,6 +110,7 @@ export function createTestContext(
     ...(options.github === undefined ? {} : { github: options.github }),
     ...(options.brief === undefined ? {} : { brief: options.brief }),
     ...(options.calendar === undefined ? {} : { calendar: options.calendar }),
+    ...(options.web === undefined ? {} : { web: options.web }),
   };
 }
 

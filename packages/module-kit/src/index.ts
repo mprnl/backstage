@@ -25,6 +25,8 @@ export type {
   ModuleNotify,
   ModuleNotifyInput,
   ModuleWeather,
+  ModuleWeb,
+  PageMeta,
   WeatherForecast,
   WeatherObservation,
 } from "./context";

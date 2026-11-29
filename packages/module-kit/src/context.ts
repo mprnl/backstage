@@ -127,6 +127,25 @@ export interface ModuleMail {
   }) => Promise<string>;
 }
 
+/** Résultat de métadonnées d'une page. */
+export interface PageMeta {
+  readonly title: string;
+  readonly thumbnail?: string;
+}
+
+/**
+ * Recherche web et métadonnées de page, fournies par l'hôte.
+ *
+ * Le noyau garde la clé du moteur de recherche et la garde anti-SSRF. Un module
+ * ne construit ni n'explore d'URL lui-même.
+ */
+export interface ModuleWeb {
+  /** Réponse textuelle du moteur de recherche, déjà mise en forme. */
+  readonly search: (query: string) => Promise<string>;
+  /** Titre et miniature d'une page, ou titre d'erreur explicite. */
+  readonly pageMeta: (url: string) => Promise<PageMeta>;
+}
+
 /** Événement d'agenda, tel que fourni par l'hôte. */
 export interface CalendarEvent {
   readonly id: string;
@@ -314,4 +333,6 @@ export interface ModuleContext {
   readonly brief?: ModuleBrief;
   /** Agenda, même règle d'optionalité que `ai`. */
   readonly calendar?: ModuleCalendar;
+  /** Recherche web, même règle d'optionalité que `ai`. */
+  readonly web?: ModuleWeb;
 }
