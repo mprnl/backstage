@@ -161,16 +161,16 @@ export interface CalendarEventDraft {
   readonly title: string;
   readonly start: string;
   readonly end: string;
-  readonly location?: string;
-  readonly description?: string;
-  readonly colorId?: string;
+  readonly location?: string | undefined;
+  readonly description?: string | undefined;
+  readonly colorId?: string | undefined;
 }
 
 export interface CalendarEventChanges {
-  readonly title?: string;
-  readonly description?: string;
-  readonly location?: string;
-  readonly colorId?: string;
+  readonly title?: string | undefined;
+  readonly description?: string | undefined;
+  readonly location?: string | undefined;
+  readonly colorId?: string | undefined;
 }
 
 /**
