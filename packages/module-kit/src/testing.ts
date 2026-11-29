@@ -6,10 +6,13 @@ import type { z } from "zod";
 import type {
   LogLevel,
   ModuleAi,
+  ModuleBrief,
   ModuleContext,
+  ModuleGithub,
   ModuleMail,
   ModuleNet,
   ModuleNotifyInput,
+  ModuleWeather,
 } from "./context";
 import { assertModuleManifest } from "./manifest";
 import { defineModule, type ModuleDefinition } from "./module";
@@ -51,6 +54,9 @@ export interface TestContextOptions {
   readonly ai?: ModuleAi;
   readonly net?: ModuleNet;
   readonly mail?: ModuleMail;
+  readonly weather?: ModuleWeather;
+  readonly github?: ModuleGithub;
+  readonly brief?: ModuleBrief;
 }
 
 /**
@@ -96,6 +102,9 @@ export function createTestContext(
     ...(options.ai === undefined ? {} : { ai: options.ai }),
     ...(options.net === undefined ? {} : { net: options.net }),
     ...(options.mail === undefined ? {} : { mail: options.mail }),
+    ...(options.weather === undefined ? {} : { weather: options.weather }),
+    ...(options.github === undefined ? {} : { github: options.github }),
+    ...(options.brief === undefined ? {} : { brief: options.brief }),
   };
 }
 

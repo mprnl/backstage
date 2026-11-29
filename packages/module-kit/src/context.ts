@@ -108,6 +108,87 @@ export interface ModuleMail {
   readonly getMessage: (messageId: string) => Promise<GmailMessage | null>;
 }
 
+/**
+ * Météo fournie par l'hôte.
+ *
+ * Le noyau garde la clé du fournisseur et sa politique de repli : un module
+ * demande une ville, il ne construit pas d'URL ni ne lit de secret. Absente chez
+ * un hôte sans météo ; les deux méthodes rendent `null` plutôt que de lever.
+ */
+export interface WeatherObservation {
+  readonly city: string;
+  readonly temperatureC: number;
+  readonly feelsLikeC: number;
+  readonly humidity: number;
+  readonly windMs: number;
+  readonly description: string;
+}
+
+/** Prévision ponctuelle pour une date et un lieu. */
+export interface WeatherForecast {
+  /** Horodatage du créneau retenu, au format du fournisseur (`AAAA-MM-JJ HH:mm:ss`). */
+  readonly at: string;
+  readonly temperatureC: number;
+  readonly feelsLikeC: number;
+  readonly description: string;
+}
+
+export interface ModuleWeather {
+  /** Météo actuelle, ou `null` si clé absente, ville inconnue ou erreur. */
+  readonly current: (city: string) => Promise<WeatherObservation | null>;
+  /** Premier créneau du jour demandé pour ce lieu, ou `null`. */
+  readonly forecast: (venue: string, date: string) => Promise<WeatherForecast | null>;
+}
+
+/**
+ * Issue GitHub, telle que fournie par l'hôte.
+ *
+ * Les types appartiennent au contrat pour qu'un module distribué n'importe pas
+ * ceux du noyau. `state` reste une chaîne : GitHub en ajoutera.
+ */
+export interface GithubIssue {
+  readonly number: number;
+  readonly title: string;
+  readonly state: string;
+  readonly url: string;
+  readonly labels: readonly string[];
+}
+
+export interface GithubIssueDraft {
+  readonly title: string;
+  readonly body: string;
+  readonly labels?: readonly string[];
+}
+
+export interface ModuleGithub {
+  /** Le couple jeton et dépôt est-il configuré chez l'hôte ? */
+  readonly isConfigured: () => boolean;
+  /** Dépôt cible (`owner/nom`), ou `null`. */
+  readonly repo: () => string | null;
+  readonly createIssue: (draft: GithubIssueDraft) => Promise<GithubIssue>;
+  readonly listIssues: (options?: {
+    readonly state?: "open" | "closed" | "all";
+    readonly limit?: number;
+  }) => Promise<GithubIssue[]>;
+}
+
+/** Source d'un envoi de brief, reprise telle quelle du noyau. */
+export type BriefSource = "cron" | "page-test" | "interne";
+
+/**
+ * Brief du jour.
+ *
+ * Sa génération agrège plusieurs domaines (météo, agenda, rappels) et reste dans
+ * le noyau : un module ne peut pas la reproduire sans dépendre de tous les
+ * autres. La capacité se limite donc à déclencher l'envoi, avec l'anti-doublon
+ * du noyau.
+ */
+export interface ModuleBrief {
+  readonly run: (
+    source?: BriefSource
+  ) => Promise<{ sent: boolean; devices: number } | { skipped: string }>;
+}
+
 /** Notification poussée par l'hôte vers les appareils de l'utilisateur. */
 export interface ModuleNotifyInput {
   readonly title: string;
@@ -158,4 +239,10 @@ export interface ModuleContext {
   readonly notify?: ModuleNotify;
   /** Accès mail, même règle d'optionalité que `ai`. */
   readonly mail?: ModuleMail;
+  /** Météo, même règle d'optionalité que `ai`. */
+  readonly weather?: ModuleWeather;
+  /** Issues GitHub, même règle d'optionalité que `ai`. */
+  readonly github?: ModuleGithub;
+  /** Brief du jour, même règle d'optionalité que `ai`. */
+  readonly brief?: ModuleBrief;
 }

@@ -6,15 +6,23 @@
  * compile avec le reste de l'application, sans étape de build séparée.
  */
 export type {
+  BriefSource,
+  GithubIssue,
+  GithubIssueDraft,
   GmailMessage,
   GmailThread,
   LogLevel,
   ModuleAi,
+  ModuleBrief,
   ModuleContext,
+  ModuleGithub,
   ModuleMail,
   ModuleNet,
   ModuleNotify,
   ModuleNotifyInput,
+  ModuleWeather,
+  WeatherForecast,
+  WeatherObservation,
 } from "./context";
 export {
   assertCompatibleApiVersion,
