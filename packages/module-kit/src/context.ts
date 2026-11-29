@@ -106,6 +106,25 @@ export interface ModuleMail {
   readonly getThread: (threadId: string) => Promise<GmailThread | null>;
   /** Message par identifiant, ou `null` s'il n'existe pas. */
   readonly getMessage: (messageId: string) => Promise<GmailMessage | null>;
+  /**
+   * Messages à plat, tous fils confondus, du plus récent au plus ancien.
+   * C'est ce que lit un tri ou une recherche libre.
+   */
+  readonly listMessages: (
+    query?: string,
+    maxMessages?: number
+  ) => Promise<GmailMessage[]>;
+  /**
+   * Répond à un message existant, rend l'identifiant du message envoyé.
+   * L'hôte invalide son propre cache de liste après l'envoi.
+   */
+  readonly sendReply: (messageId: string, text: string) => Promise<string>;
+  /** Envoie un message neuf, rend l'identifiant du message envoyé. */
+  readonly send: (input: {
+    readonly to: string;
+    readonly subject: string;
+    readonly body: string;
+  }) => Promise<string>;
 }
 
 /** Événement d'agenda, tel que fourni par l'hôte. */

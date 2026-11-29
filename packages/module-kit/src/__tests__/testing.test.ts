@@ -99,6 +99,9 @@ describe("createTestContext", () => {
       listThreads: async () => [],
       getThread: async () => null,
       getMessage: async () => null,
+      listMessages: async () => [],
+      sendReply: async () => "",
+      send: async () => "",
     };
     const ctx = createTestContext({ mail });
     expect(ctx.mail).toBe(mail);
