@@ -8,9 +8,16 @@ import {
   fetchGmailThread,
   fetchGmailThreads,
 } from "@/lib/google-actions";
+import {
+  createGithubIssue,
+  getGithubRepo,
+  isGithubConfigured,
+  listGithubIssues,
+} from "@/lib/github-actions";
 import { sendPushToAll } from "@/lib/push-dispatch";
 import { logActivity } from "@/lib/storage";
 import { isSafeFetchUrl, safeFetchText } from "@/lib/web";
+import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
 
@@ -110,6 +117,33 @@ export function createModuleContext(
       listThreads: (query, maxThreads) => fetchGmailThreads(query, maxThreads),
       getThread: (threadId) => fetchGmailThread(threadId),
       getMessage: (messageId) => fetchGmailMessage(messageId),
+    },
+    weather: {
+      current: (city) => fetchWeatherObservation(city),
+      forecast: (venue, date) => fetchWeatherForecast(venue, date),
+    },
+    github: {
+      isConfigured: () => isGithubConfigured(),
+      repo: () => getGithubRepo(),
+      createIssue: (draft) =>
+        createGithubIssue({
+          title: draft.title,
+          body: draft.body,
+          ...(draft.labels ? { labels: [...draft.labels] } : {}),
+        }),
+      listIssues: (options) =>
+        listGithubIssues({
+          ...(options?.state ? { state: options.state } : {}),
+          ...(options?.limit ? { limit: options.limit } : {}),
+        }),
+    },
+    brief: {
+      // Import dynamique : la generation du brief agrege presque tous les
+      // domaines du noyau, l'importer ici creerait un cycle au chargement.
+      run: async (source = "interne") => {
+        const { triggerDailyBrief } = await import("@/lib/notification-daily-brief");
+        return triggerDailyBrief(source);
+      },
     },
   };
 }
