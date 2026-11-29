@@ -9,8 +9,8 @@ import {
 } from "@backstage/module-kit/testing";
 import type { GmailMessage, ModuleMail } from "@backstage/module-kit";
 
-import emailsModule from "@/modules/emails/module";
-import { replyEmailTool, searchEmailsTool, sendEmailTool, triageEmailsTool } from "@/modules/emails/tools";
+import emailsModule from "../module";
+import { replyEmailTool, searchEmailsTool, sendEmailTool, triageEmailsTool } from "../tools";
 
 const email: GmailMessage = {
   id: "m1",

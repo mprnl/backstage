@@ -10,13 +10,13 @@ import {
 } from "@backstage/module-kit/testing";
 import type { ModuleCalendar } from "@backstage/module-kit";
 
-import calendarModule from "@/modules/calendar/module";
+import calendarModule from "../module";
 import {
   createCalendarEventTool,
   deleteCalendarEventTool,
   searchCalendarEventsTool,
   updateCalendarEventTool,
-} from "@/modules/calendar/tools";
+} from "../tools";
 
 function fakeCalendar(): ModuleCalendar & {
   readonly create: ReturnType<typeof vi.fn>;
