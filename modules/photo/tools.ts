@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { defineTool, toolEmpty, toolError, toolOk, verifyWrite } from "@backstage/module-kit";
+import { newId } from "@backstage/module-kit/storage-core";
 
-import { addPhotoShoot, getPhotoShoots, updatePhotoShoot } from "@/lib/storage";
-import type { PhotoShootStatus } from "@/lib/types";
+import type { PhotoShoot, PhotoShootStatus } from "./schema";
+import { photoShootsStore } from "./store";
 
 /**
  * Shootings photo : ajout, mise a jour et liste.
@@ -20,6 +21,57 @@ const statusSchema = z.enum([
   "exported",
   "sent",
 ]);
+
+async function addPhotoShoot(input: {
+  title: string;
+  date: string;
+  client: string;
+  notes?: string | undefined;
+  status?: PhotoShootStatus | undefined;
+}): Promise<PhotoShoot> {
+  const now = new Date().toISOString();
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const shootDate = new Date(`${input.date}T00:00:00`);
+  const isPast = !Number.isNaN(shootDate.getTime()) && shootDate <= today;
+  const defaultStatus: PhotoShootStatus = isPast ? "done" : "upcoming";
+  const shoot: PhotoShoot = {
+    id: newId(),
+    title: input.title,
+    date: input.date,
+    client: input.client,
+    status: input.status ?? defaultStatus,
+    ...(input.notes === undefined ? {} : { notes: input.notes }),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await photoShootsStore.mutate((data) => {
+    data.shoots.unshift(shoot);
+  });
+  return shoot;
+}
+
+async function updatePhotoShoot(
+  id: string,
+  updates: Partial<
+    Pick<PhotoShoot, "status" | "notes" | "galleryLink" | "photosSent" | "title" | "date" | "client">
+  >
+): Promise<PhotoShoot | null> {
+  let updated: PhotoShoot | null = null;
+  await photoShootsStore.mutate((data) => {
+    const idx = data.shoots.findIndex((shoot) => shoot.id === id);
+    const current = data.shoots[idx];
+    if (idx < 0 || current === undefined) return null;
+    const next: PhotoShoot = {
+      ...current,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    data.shoots[idx] = next;
+    updated = next;
+  });
+  return updated;
+}
 
 export const addPhotoShootTool = defineTool({
   name: "add",
@@ -43,7 +95,7 @@ export const addPhotoShootTool = defineTool({
     });
 
     const problem = await verifyWrite(`le shooting "${shoot.title}"`, async () => {
-      const after = await getPhotoShoots();
+      const after = await photoShootsStore.read();
       return after.shoots.some((entry) => entry.id === shoot.id);
     });
     if (problem) return toolError(problem);
@@ -69,7 +121,7 @@ export const updatePhotoShootTool = defineTool({
   sideEffect: "write",
   run: async (args) => {
     const updates: Parameters<typeof updatePhotoShoot>[1] = {};
-    if (args.status) updates.status = args.status as PhotoShootStatus;
+    if (args.status) updates.status = args.status;
     if (args.galleryLink) updates.galleryLink = args.galleryLink;
     if (args.photosSent !== undefined) updates.photosSent = args.photosSent;
 
@@ -88,7 +140,7 @@ export const listPhotoShootsTool = defineTool({
   params: z.object({}),
   sideEffect: "read",
   run: async () => {
-    const data = await getPhotoShoots();
+    const data = await photoShootsStore.read();
     if (data.shoots.length === 0) return toolEmpty("Aucun shooting photo enregistré.");
 
     return toolOk(

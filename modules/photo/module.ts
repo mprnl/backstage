@@ -6,7 +6,8 @@ import { addPhotoShootTool, listPhotoShootsTool, updatePhotoShootTool } from "./
  * Module Photo (shootings).
  *
  * Separe des accreditations (autre fichier, autre ecran, autre cycle de vie).
- * Les lectures et ecritures restent dans `lib/storage/photo-shoots.ts`.
+ * Les lectures et ecritures passent par le store du module, qui vise encore le
+ * fichier historique `data/photo-shoots.json`.
  */
 export default defineModule({
   id: "photo",
