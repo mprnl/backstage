@@ -6,10 +6,13 @@ import { getModel } from "@/lib/app-config";
 import {
   createGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
-  fetchGoogleCalendarEvents,
   fetchGmailMessage,
+  fetchGmailMessages,
   fetchGmailThread,
   fetchGmailThreads,
+  fetchGoogleCalendarEvents,
+  sendGmailMessage,
+  sendGmailReply,
   updateGoogleCalendarEvent,
 } from "@/lib/google-actions";
 import {
@@ -121,6 +124,9 @@ export function createModuleContext(
       listThreads: (query, maxThreads) => fetchGmailThreads(query, maxThreads),
       getThread: (threadId) => fetchGmailThread(threadId),
       getMessage: (messageId) => fetchGmailMessage(messageId),
+      listMessages: (query, maxMessages) => fetchGmailMessages(query, maxMessages ?? 10),
+      sendReply: (messageId, text) => sendGmailReply(messageId, text),
+      send: ({ to, subject, body }) => sendGmailMessage(to, subject, body),
     },
     calendar: {
       list: (range) => fetchGoogleCalendarEvents(range.from, range.to),
