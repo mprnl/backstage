@@ -64,7 +64,9 @@ export async function isScheduleStale(): Promise<boolean> {
   const data = await getSchedule();
   if (!data.courses.length || !data.syncedAt) return true;
   if (!data.ok) return true; // dernier sync en échec → retenter
-  return Date.now() - new Date(data.syncedAt).getTime() > MAX_AGE_MS;
+  const syncedAt = new Date(data.syncedAt).getTime();
+  if (Number.isNaN(syncedAt)) return true; // date illisible → resynchroniser
+  return Date.now() - syncedAt > MAX_AGE_MS;
 }
 
 /** Sync si requis puis retourne les cours (utilisé par les pages). */
