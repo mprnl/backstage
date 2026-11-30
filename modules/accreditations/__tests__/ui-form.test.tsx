@@ -44,6 +44,8 @@ describe("AccreditationForm", () => {
     await user.clear(screen.getByLabelText("Lieu"));
     await user.type(screen.getByLabelText("Lieu"), "Salle Pleyel");
     await user.clear(screen.getByLabelText("Contact"));
+    await user.clear(screen.getByLabelText("Date du concert"));
+    await user.type(screen.getByLabelText("Date du concert"), "2026-12-12");
     await user.type(screen.getByLabelText("Notes"), " Plus");
     await user.click(screen.getByRole("button", { name: /Enregistrer/ }));
 
@@ -51,7 +53,7 @@ describe("AccreditationForm", () => {
       id: "a1",
       artist: "Autre artiste",
       venue: "Salle Pleyel",
-      concertDate: "2026-12-05",
+      concertDate: "2026-12-12",
       contactEmail: undefined,
       notes: "Notes initiales Plus",
     });

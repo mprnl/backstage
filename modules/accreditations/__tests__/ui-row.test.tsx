@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ModuleToastProvider } from "@backstage/module-kit";
@@ -158,6 +158,26 @@ describe("AccreditationRow", () => {
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("Bonjour"));
     expect(screen.getByRole("button", { name: "Copié" })).not.toBeNull();
+  });
+
+  it("efface l'etat copie apres deux secondes", async () => {
+    vi.useFakeTimers();
+    renderRow({ followUpDraft: "Bonjour" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Copier le texte" }));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(writeText).toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Copié" })).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+
+    expect(screen.getByRole("button", { name: "Copier le texte" })).not.toBeNull();
+    vi.useRealTimers();
   });
 
   it("signale un presse-papiers indisponible", async () => {
