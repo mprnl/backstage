@@ -39,7 +39,7 @@ export function normalizeLesson(item: Record<string, unknown>): ScheduleCourse |
   if (!start || !end || !(end > start)) return null;
 
   return {
-    uuid: String(item.uuid) || "",
+    uuid: item.uuid ? String(item.uuid) : "",
     subject,
     teacher,
     room,
