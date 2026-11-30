@@ -110,6 +110,37 @@ describe("streamOpenAI — accumulation des tool calls", () => {
     expect(events).toEqual([{ type: "done", content: "" }]);
   });
 
+  it("convertit les outils et les appels assistants du flux", async () => {
+    mockCreate.mockResolvedValue(fakeCompletions([chunk({ content: "ok" }, "stop")]));
+
+    const events: unknown[] = [];
+    for await (const event of streamOpenAI(
+      "modele",
+      [
+        {
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "c1", function: { name: "add", arguments: "{}" } }],
+        },
+      ] as never,
+      [{ name: "add", description: "Ajoute", parameters: { type: "object" } }]
+    )) {
+      events.push(event);
+    }
+
+    const params = mockCreate.mock.calls[0]?.[0];
+    expect(params.tools).toEqual([
+      {
+        type: "function",
+        function: { name: "add", description: "Ajoute", parameters: { type: "object" } },
+      },
+    ]);
+    expect(params.messages[0].tool_calls).toEqual([
+      { id: "c1", type: "function", function: { name: "add", arguments: "{}" } },
+    ]);
+    expect(events.at(-1)).toEqual({ type: "done", content: "ok" });
+  });
+
   it("journalise et propage une erreur du provider", async () => {
     const error = Object.assign(new Error("panne"), { status: 503 });
     mockCreate.mockRejectedValue(error);
