@@ -25,6 +25,7 @@
     "typecheck:strict": "bun scripts/typecheck-strict.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "coverage:functions": "bun scripts/coverage-functions.ts",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "test:agent": "vitest run lib/__tests__/agent-scenarios.test.ts",
