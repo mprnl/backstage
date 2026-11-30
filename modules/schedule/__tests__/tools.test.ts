@@ -51,6 +51,10 @@ describe("outil emploi du temps", () => {
 });
 
 describe("semaine", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("garde les cours des sept prochains jours", async () => {
     const today = new Date();
     today.setHours(10, 0, 0, 0);
@@ -70,6 +74,6 @@ describe("semaine", () => {
     const result = await getScheduleTool.run({ scope: "week" }, ctx);
 
     expect(result.status).toBe("ok");
-    expect(schedule.formatCourse.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(schedule.formatCourse).toHaveBeenCalledTimes(2);
   });
 });
