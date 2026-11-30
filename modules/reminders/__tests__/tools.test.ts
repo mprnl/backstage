@@ -50,6 +50,15 @@ describe("module reminders", () => {
     expect(remindersStore).toBeDefined();
   });
 
+  it("decrit la creation pour la confirmation utilisateur", () => {
+    expect(
+      addReminderTool.describeAction?.({
+        title: "Relancer la salle",
+        due_at: "2026-12-01T09:00:00.000Z",
+      })
+    ).toBe("Creer le rappel « Relancer la salle » pour le 2026-12-01T09:00:00.000Z");
+  });
+
   describe("add", () => {
     it("ecrit puis relit avant d'annoncer le succes", async () => {
       const created: Reminder[] = [];
