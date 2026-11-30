@@ -20,15 +20,18 @@ describe("module reminders", () => {
 
   it("declare un job toutes les minutes", () => {
     expect(module.jobs).toHaveLength(1);
-    expect(module.jobs?.[0].id).toBe("reminders");
-    expect(module.jobs?.[0].cron).toBe("* * * * *");
+    const job = module.jobs?.[0];
+    expect(job?.id).toBe("reminders");
+    expect(job?.cron).toBe("* * * * *");
   });
 
   it("delegue le job au scheduler, rappels puis intentions", async () => {
     scheduler.checkReminders.mockResolvedValue(undefined);
     scheduler.checkIntentions.mockResolvedValue(undefined);
 
-    await module.jobs?.[0].handler(ctx);
+    const job = module.jobs?.[0];
+    if (!job) throw new Error("job reminders absent");
+    await job.handler(ctx);
 
     expect(scheduler.checkReminders).toHaveBeenCalledTimes(1);
     expect(scheduler.checkIntentions).toHaveBeenCalledTimes(1);
