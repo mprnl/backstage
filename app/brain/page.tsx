@@ -95,7 +95,7 @@ export default function BrainPage() {
         }
         setEditing(null);
       } catch (err) {
-        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
     });
   };
@@ -113,7 +113,7 @@ export default function BrainPage() {
         toast.show({ message: "Fait mémorisé", tone: "success", duration: 2200 });
         setShowAdd(false);
       } catch (err) {
-        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
     });
   };

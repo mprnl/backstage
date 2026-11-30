@@ -23,7 +23,7 @@ export function useAction(fallback: string = DEFAULT_ACTION_ERROR_MESSAGE) {
       try {
         return await action();
       } catch (err) {
-        toast.show({ message: actionErrorMessage(err, fallback), tone: "error" });
+        toast.show({ message: actionErrorMessage(err, fallback), tone: "danger" });
         return undefined;
       } finally {
         setPending(false);

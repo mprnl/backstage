@@ -94,7 +94,7 @@ export default function RemindersPage() {
         setShowAdd(false);
         toast.show({ message: "Rappel créé", tone: "success", duration: 2200 });
       } catch (err) {
-        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
     });
   };
@@ -103,7 +103,7 @@ export default function RemindersPage() {
     const next: ReminderStatus = r.status === "done" ? "pending" : "done";
     setReminders((prev) => (prev ?? []).map((x) => (x.id === r.id ? { ...x, status: next } : x)));
     void markReminderStatus(r.id, next).catch((err) => {
-      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
     });
     if (next === "done") {
       toast.show({ message: "Rappel terminé", tone: "success", duration: 1800 });
@@ -130,13 +130,13 @@ export default function RemindersPage() {
             toast.dismiss(toastId);
             toast.show({ message: "Rappel restauré", tone: "success", duration: 2000 });
           }).catch((err) => {
-            toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+            toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
           });
         },
       },
     });
     void removeReminder(id).catch((err) => {
-      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
     });
   };
 
@@ -152,7 +152,7 @@ export default function RemindersPage() {
         }
         setEditing(null);
       } catch (err) {
-        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
     });
   };

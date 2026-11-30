@@ -64,7 +64,7 @@ export default function PhotoShootsPage() {
         setData((prev) => prev ? { shoots: [...prev.shoots, shoot] } : { shoots: [shoot] });
         setShowAdd(false);
       } catch (err) {
-        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
     });
   };
@@ -81,7 +81,7 @@ export default function PhotoShootsPage() {
       }
     } catch (err) {
       if (old) setData((prev) => prev ? { shoots: prev.shoots.map((s) => s.id === id ? old : s) } : prev);
-      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
     }
   };
 
