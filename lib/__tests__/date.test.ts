@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import {
   formatRelative,
+  formatTime,
   formatDateShort,
   toLocalInputValue,
   fromLocalInputValue,
@@ -41,6 +42,21 @@ describe("formatRelative", () => {
     const result = formatRelative(past);
     expect(result).not.toMatch(/il y a/);
     expect(result).toMatch(/^(\d{1,2} (janv|févr|mars|avr|mai|juin|juil|août|sept|oct|nov|déc))/);
+  });
+});
+
+describe("formatTime", () => {
+  it("retourne vide sans valeur", () => {
+    expect(formatTime("")).toBe("");
+  });
+
+  it("retourne vide pour une date invalide", () => {
+    expect(formatTime("pas-une-date")).toBe("");
+  });
+
+  it("retourne l'heure locale au format HH:MM", () => {
+    const date = new Date(2026, 10, 30, 9, 7, 0).toISOString();
+    expect(formatTime(date)).toBe("09:07");
   });
 });
 

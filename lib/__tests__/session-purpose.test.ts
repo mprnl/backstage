@@ -22,6 +22,8 @@ vi.mock("next/headers", () => ({ cookies: async () => cookieStore }));
 
 const {
   createSession,
+  clearSession,
+  requireSession,
   createChallenge,
   getSession,
   consumeChallenge,
@@ -78,5 +80,28 @@ describe("lib/session — séparation session / challenge", () => {
     });
     store.set(SESSION_COOKIE, token);
     expect(await getSession()).toEqual({ userId: "owner" });
+  });
+});
+
+describe("lib/session — garde et deconnexion", () => {
+  beforeEach(() => {
+    store.clear();
+    process.env.AUTH_SECRET = "test-secret-thirtytwo-chars-long-for-hmac!!";
+  });
+
+  it("requireSession rend la session existante", async () => {
+    await createSession("owner");
+    expect(await requireSession()).toEqual({ userId: "owner" });
+  });
+
+  it("requireSession refuse sans session", async () => {
+    await expect(requireSession()).rejects.toThrow("Non authentifi");
+  });
+
+  it("clearSession efface le cookie de session", async () => {
+    await createSession("owner");
+    await clearSession();
+    expect(store.get(SESSION_COOKIE)).toBe("");
+    expect(await getSession()).toBeNull();
   });
 });

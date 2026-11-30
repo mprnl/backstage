@@ -83,6 +83,7 @@ WebAuthn cassent sous Capacitor. Voir `docs/android-apk.md`.
 | Typecheck strict  | `bun run typecheck:strict`                    |
 | Tests unitaires   | `bun run test`                                |
 | Couverture        | `bun run test:coverage`                       |
+| Fonctions mortes  | `bun run coverage:functions`                  |
 | Tests E2E         | `bun run test:e2e`                            |
 | Setup local       | `bun run setup`                               |
 | Setup sans cle IA | `bun run setup:dev`                           |
@@ -300,6 +301,14 @@ Toujours importer depuis `@/lib/types`.
 - **Playwright** : `workers: 1`, deux projets (`chromium` authentifié via
   `e2e/.auth/state.json`, `no-auth`). Les specs ne déclenchent **aucune
   mutation** et n'appellent pas le backend IA. `e2e/.auth/` ne se committe pas.
+- **Couverture** : `bun run test:coverage` écrit `coverage/coverage-final.json`.
+  `bun run coverage:functions` lit ce fichier et liste les fonctions jamais
+  appelées dans `lib/`, `modules/` et `app/actions/` (code 1 si une manque,
+  `--warn` pour la CI en observation, exclusions justifiées dans
+  `scripts/coverage-functions.ts`). Le workflow `coverage.yml` publie la liste
+  dans le job summary sans bloquer ; le gate bloquant reste `ci.yml`.
+  Interprétation et ajout d'un test :
+  [`docs/contributing/tests.md`](docs/contributing/tests.md).
 
 ---
 

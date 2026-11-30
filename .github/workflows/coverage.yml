@@ -1,0 +1,43 @@
+name: Couverture
+
+# Mesure dediee, en observation : elle liste les fonctions qu'aucun test
+# n'appelle, sans bloquer une PR. Le plancher global reste tenu par le job
+# `tests` de ci.yml ; ce workflow rend le manque visible avant qu'il ne
+# devienne une moyenne confortable.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fonctions:
+    name: Fonctions non couvertes
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Mesurer la couverture
+        # Une baisse de couverture ne doit pas rougir la PR pour l'instant :
+        # le gate bloquant reste celui de ci.yml.
+        continue-on-error: true
+        run: bun run test:coverage
+      - name: Resume dans le job summary
+        # `--warn` sort toujours en 0 : le workflow observe, il ne juge pas.
+        # `continue-on-error` couvre le cas d'un rapport absent (code 2).
+        continue-on-error: true
+        run: bun run coverage:functions -- --warn --markdown | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Detail dans le journal
+        continue-on-error: true
+        run: bun run coverage:functions -- --warn

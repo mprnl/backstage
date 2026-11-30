@@ -7,7 +7,7 @@ export default defineConfig({
     exclude: ["node_modules", ".next", ".mimocode", "e2e", "**/e2e/**", "docs/modules/modele"],
     coverage: {
       provider: "v8",
-      reporter: ["text", "lcovonly", "json-summary"],
+      reporter: ["text", "lcovonly", "json-summary", "json"],
       reportsDirectory: "coverage",
       // Perimetre applicatif uniquement : les scripts, les configs et les tests
       // n'ont pas a tirer le chiffre vers le bas ni a le gonfler artificiellement.
