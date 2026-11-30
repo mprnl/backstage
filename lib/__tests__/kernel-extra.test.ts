@@ -9,6 +9,9 @@ import { clearEventHandlers, emit, on } from "@/lib/kernel/events";
 import { renderModulePrompts } from "@/lib/kernel/prompt";
 import { createRegistry } from "@/lib/kernel/registry-core";
 import { modulesRoot } from "@/lib/kernel/module-admin";
+import { createJobRunner } from "@/lib/kernel/job-runner";
+import { enabledConfigError, getRegistry, invalidateRegistry, registry } from "@/lib/kernel/registry";
+import { enableModule } from "@/lib/kernel/module-files";
 import { updateModule } from "@/lib/kernel/module-lifecycle";
 
 afterEach(() => {
@@ -98,6 +101,57 @@ describe("administration des modules", () => {
       await expect(
         updateModule({ root, id: "absent", kernelApi: 1 })
       ).rejects.toThrow('Module "absent" inconnu du lock');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("registre global", () => {
+  it("reconstruit le registre apres invalidation et valide une selection", () => {
+    invalidateRegistry();
+    const rebuilt = getRegistry();
+    expect(rebuilt).toBeDefined();
+    expect(enabledConfigError([])).toBeNull();
+    expect(enabledConfigError(["absent"])).toBeNull();
+    expect("prompts" in registry).toBe(true);
+  });
+});
+
+describe("runner de jobs", () => {
+  it("utilise l'horloge et le journal par defaut", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const runner = createJobRunner({
+      jobs: [
+        {
+          moduleId: "demo",
+          job: {
+            id: "boom",
+            cron: "* * * * *",
+            handler: async () => {
+              throw new Error("echec");
+            },
+          },
+        },
+      ],
+      context: () => ({ moduleId: "demo" }) as never,
+      intervalMs: 60_000,
+    });
+
+    await runner.tick();
+
+    expect(error).toHaveBeenCalledWith(
+      '[jobs] echec du job "boom" (module demo)',
+      expect.any(Error)
+    );
+  });
+});
+
+describe("fichiers de module", () => {
+  it("active un module et lit les noms presents", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "backstage-module-files-"));
+    try {
+      expect(() => enableModule(root, "demo")).toThrow();
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

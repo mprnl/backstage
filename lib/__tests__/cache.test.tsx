@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, renderHook, waitFor } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { invalidateCache, preloadCache, refreshCache, useCachedFetch } from "@/lib/cache";
@@ -146,6 +147,53 @@ describe("useCachedFetch", () => {
     renderHook(() => useCachedFetch("hook-f", second, { ttl: 500 }));
 
     await waitFor(() => expect(second).toHaveBeenCalledTimes(1));
+    now.mockRestore();
+  });
+});
+
+describe("useCachedFetch — cycle de vie", () => {
+  it("nettoie son abonnement au demontage", async () => {
+    const { result, unmount } = renderHook(() =>
+      useCachedFetch("hook-unmount", async () => "valeur")
+    );
+    await waitFor(() => expect(result.current.data).toBe("valeur"));
+
+    expect(() => unmount()).not.toThrow();
+  });
+
+  it("rend le snapshot serveur sans erreur d'hydratation", () => {
+    function Probe() {
+      const { loading, data } = useCachedFetch("hook-server", async () => "serveur");
+      return <span>{loading ? "chargement" : data}</span>;
+    }
+
+    expect(renderToString(<Probe />)).toContain("chargement");
+  });
+
+  it("garde l'ancienne valeur quand la revalidation en arriere-plan echoue", async () => {
+    await preloadCache("hook-echec", async () => "stable");
+    const failing = vi.fn(async () => Promise.reject(new Error("panne")));
+
+    const { result } = renderHook(() =>
+      useCachedFetch("hook-echec", failing, { staleWhileRevalidate: true })
+    );
+
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(result.current.data).toBe("stable");
+  });
+
+  it("garde l'ancienne valeur quand le TTL declenche un rafraichissement en echec", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(1_000);
+    await preloadCache("hook-ttl-echec", async () => "stable");
+    now.mockReturnValue(2_000);
+    const failing = vi.fn(async () => Promise.reject(new Error("panne")));
+
+    const { result } = renderHook(() =>
+      useCachedFetch("hook-ttl-echec", failing, { ttl: 500 })
+    );
+
+    await waitFor(() => expect(failing).toHaveBeenCalled());
+    expect(result.current.data).toBe("stable");
     now.mockRestore();
   });
 });
