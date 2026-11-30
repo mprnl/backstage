@@ -70,6 +70,7 @@ tester la production.
 | `bun run typecheck:strict` | typecheck strict du noyau, des modules et du kit |
 | `bun run test` | suite Vitest complete |
 | `bun run test:coverage` | suite Vitest + planchers de couverture |
+| `bun run coverage:functions` | liste les fonctions jamais appelees |
 | `bun run verify` | tout ce que la CI exige, en une commande |
 | `bun run test:watch` | Vitest en mode watch |
 | `bun run test:e2e` | Playwright (installe Chromium avant) |
@@ -92,8 +93,10 @@ bunx vitest run -t "repond sans cle API"
 Les tests unitaires vivent dans `lib/__tests__/`, `app/actions/__tests__/`,
 `app/calendar/__tests__/` et `app/api/chat/__tests__/`. Les tests E2E sont dans
 `e2e/` et ne doivent provoquer aucune mutation ni appeler un vrai provider IA.
-Installation de Chromium, `AUTH_SECRET`, contenu de `e2e/.auth/` et lancement
-d'un seul test : [`docs/contributing/tests-e2e.md`](./docs/contributing/tests-e2e.md).
+Lecture du rapport de couverture, suivi des fonctions et exclusions :
+[`docs/contributing/tests.md`](./docs/contributing/tests.md). Installation de
+Chromium, `AUTH_SECRET`, contenu de `e2e/.auth/` et lancement d'un seul test :
+[`docs/contributing/tests-e2e.md`](./docs/contributing/tests-e2e.md).
 
 ### Typecheck strict par perimetre
 

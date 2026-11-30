@@ -85,6 +85,7 @@ tests, installation, mise à jour, retrait, modèle de confiance.
 | [`design.md`](design.md) | système visuel `.ui-*` |
 | [`code-map.md`](contributing/code-map.md) | carte du code |
 | [`premiere-pr.md`](contributing/premiere-pr.md) | première PR |
+| [`tests.md`](contributing/tests.md) | tests Vitest, couverture et fonctions non couvertes |
 | [`tests-e2e.md`](contributing/tests-e2e.md) | lancer et écrire les tests Playwright |
 | [Guide d'écriture d'un module](modules/ecrire-un-module.md) | écrire, tester, installer, mettre à jour et retirer un module |
 | [`self-hosting.md`](self-hosting.md) | Docker, variables, HTTPS, backups |
