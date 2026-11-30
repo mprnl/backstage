@@ -51,10 +51,6 @@ export const EXCLUSIONS: Exclusion[] = [
     pattern: "lib/types/**",
     reason: "types purs, aucun code executable a couvrir",
   },
-  {
-    pattern: "lib/landing/gsap.ts",
-    reason: "animation navigateur, sans chemin Node testable",
-  },
 ];
 
 export interface FunctionEntry {

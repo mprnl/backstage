@@ -71,8 +71,7 @@ La liste vit dans `scripts/coverage-functions.ts` (`EXCLUSIONS`), avec une
 raison par entree. Elle ne contient que des fichiers sans code executable ou
 sans chemin Node testable :
 
-- `lib/types.ts` et `lib/types/**` : types purs ;
-- `lib/landing/gsap.ts` : animation navigateur.
+- `lib/types.ts` et `lib/types/**` : types purs.
 
 Ajouter une exclusion demande une justification dans le meme commit. Un fichier
 testable ne s'exclut pas pour faire passer le script.
