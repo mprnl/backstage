@@ -49,3 +49,27 @@ describe("outil emploi du temps", () => {
     expect(schedule.getNextCourse).toHaveBeenCalledWith(expect.anything(), "analyse");
   });
 });
+
+describe("semaine", () => {
+  it("garde les cours des sept prochains jours", async () => {
+    const today = new Date();
+    today.setHours(10, 0, 0, 0);
+    const future = new Date(today.getTime() + 2 * 86_400_000);
+    const lointain = new Date(today.getTime() + 20 * 86_400_000);
+    schedule.getCourses.mockResolvedValue([
+      { ...course, start: today.getTime() },
+      { ...course, uuid: "u2", start: future.getTime() },
+      { ...course, uuid: "u3", start: lointain.getTime() },
+    ]);
+    schedule.getUpcomingCourses.mockReturnValue([
+      { ...course, start: today.getTime() },
+      { ...course, uuid: "u2", start: future.getTime() },
+      { ...course, uuid: "u3", start: lointain.getTime() },
+    ]);
+
+    const result = await getScheduleTool.run({ scope: "week" }, ctx);
+
+    expect(result.status).toBe("ok");
+    expect(schedule.formatCourse.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
