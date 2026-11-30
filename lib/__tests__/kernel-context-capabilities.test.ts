@@ -87,7 +87,7 @@ describe("contexte de module — capacites", () => {
     const ctx = createModuleContext("demo");
 
     await expect(
-      ctx.ai?.json({ system: "systeme", prompt: "question", maxChars: 20 })
+      ctx.ai?.json?.({ system: "systeme", prompt: "question", maxChars: 20 })
     ).resolves.toBe('{"ok":true}');
     expect(groq.groqJson).toHaveBeenCalledWith("systeme", "question");
     expect(ai.chatCompletion).not.toHaveBeenCalled();
@@ -99,7 +99,7 @@ describe("contexte de module — capacites", () => {
     const ctx = createModuleContext("demo");
 
     await expect(
-      ctx.ai?.json({ system: "systeme", prompt: "question", maxChars: 20 })
+      ctx.ai?.json?.({ system: "systeme", prompt: "question", maxChars: 20 })
     ).resolves.toBe("reponse");
     expect(ai.chatCompletion).toHaveBeenCalledWith(
       "modele",
