@@ -398,3 +398,33 @@ describe("jetons et sante Google", () => {
     );
   });
 });
+
+describe("rafraichissement bloque", () => {
+  beforeEach(() => {
+    process.env.GOOGLE_CLIENT_ID = "id";
+    process.env.GOOGLE_CLIENT_SECRET = "secret";
+    process.env.GOOGLE_REDIRECT_URI = "http://localhost/callback";
+  });
+
+  it("echoue apres le delai de securite au lieu de pendre", async () => {
+    vi.useFakeTimers();
+    const past = Date.now() - 3_600_000;
+    mockReadFile.mockResolvedValue(
+      JSON.stringify({
+        access_token: "expired",
+        refresh_token: "refresh",
+        expiry_date: past,
+      })
+    );
+    mockRefreshAccessToken.mockReturnValue(new Promise(() => undefined));
+
+    const { getGoogleClient } = await import("../google-client");
+    const promise = getGoogleClient("gmail");
+    const assertion = expect(promise).rejects.toThrow("expire");
+    for (let index = 0; index < 4; index += 1) {
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    await assertion;
+    vi.useRealTimers();
+  });
+});

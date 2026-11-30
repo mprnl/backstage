@@ -189,3 +189,15 @@ describe("etat des modules", () => {
     }
   });
 });
+
+describe("etat des modules sans composition", () => {
+  it("retombe sur le registre courant", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "backstage-modules-fallback-"));
+    try {
+      const state = await readModulesState(root);
+      expect(state.modules.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
