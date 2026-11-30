@@ -10,6 +10,13 @@ import {
   createGoogleCalendarEvent,
   fetchGmailMessages,
   fetchGmailThreads,
+  fetchGmailThread,
+  fetchGmailMessage,
+  sendGmailReply,
+  sendGmailMessage,
+  updateGoogleCalendarEvent,
+  deleteGoogleCalendarEvent,
+  fetchGoogleCalendarEvents,
 } from "../google-actions";
 import { jsonResponse, withHttpDouble, type HttpDoubleRoute } from "@/lib/http-double";
 
@@ -439,5 +446,259 @@ describe("createGoogleCalendarEvent — fuseau horaire", () => {
     const body = await captureEventBody("2026-08-22", "2026-08-23");
     expect(body.start).toEqual({ date: "2026-08-22" });
     expect(body.end).toEqual({ date: "2026-08-23" });
+  });
+});
+
+function rawMessage(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    threadId: `t-${id}`,
+    labelIds: ["INBOX"],
+    payload: {
+      mimeType: "text/plain",
+      headers: [
+        { name: "From", value: "presse@salle.fr" },
+        { name: "Subject", value: `Sujet ${id}` },
+        { name: "Date", value: "Tue, 10 Nov 2026 12:00:00 +0000" },
+      ],
+      body: { data: b64(`corps ${id}`) },
+    },
+    ...overrides,
+  };
+}
+
+describe("lecture d'un fil et d'un message", () => {
+  it("rend un fil trie par date", async () => {
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /threads\/t1/,
+        response: () =>
+          jsonResponse({
+            id: "t1",
+            messages: [
+              rawMessage("vieux", {
+                payload: {
+                  mimeType: "text/plain",
+                  headers: [
+                    { name: "Date", value: "Mon, 09 Nov 2026 08:00:00 +0000" },
+                    { name: "Subject", value: "Ancien" },
+                  ],
+                  body: { data: b64("ancien") },
+                },
+              }),
+              rawMessage("recent"),
+            ],
+          }),
+      },
+    ];
+
+    const thread = await withHttpDouble(routes, () => fetchGmailThread("t1"));
+
+    expect(thread?.id).toBe("t1");
+    expect(thread?.messages.map((m) => m.id)).toEqual(["recent", "vieux"]);
+  });
+
+  it("rend null pour un fil vide ou inconnu", async () => {
+    const routes: HttpDoubleRoute[] = [
+      { match: /threads\/vide/, response: () => jsonResponse({ id: "vide", messages: [] }) },
+      { match: /threads\/absent/, response: () => jsonResponse(null) },
+    ];
+
+    await expect(withHttpDouble(routes, () => fetchGmailThread("vide"))).resolves.toBeNull();
+    await expect(withHttpDouble(routes, () => fetchGmailThread("absent"))).resolves.toBeNull();
+  });
+
+  it("rend un message complet, ou null s'il est absent", async () => {
+    const routes: HttpDoubleRoute[] = [
+      { match: /messages\/m1\?format=full/, response: () => jsonResponse(rawMessage("m1")) },
+      { match: /messages\/absent\?format=full/, response: () => jsonResponse(null) },
+    ];
+
+    const message = await withHttpDouble(routes, () => fetchGmailMessage("m1"));
+    expect(message).toMatchObject({ id: "m1", subject: "Sujet m1", body: "corps m1" });
+
+    await expect(withHttpDouble(routes, () => fetchGmailMessage("absent"))).resolves.toBeNull();
+  });
+});
+
+describe("envoi Gmail", () => {
+  it("repond aux destinataires d'un mail envoye, avec les en-tetes d'origine", async () => {
+    let sentBody: { threadId?: string; raw?: string } | undefined;
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /^https:\/\/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages/,
+        response: (input, init) => {
+          if (input.endsWith("/messages/send")) {
+            sentBody = JSON.parse(String(init.body));
+            return jsonResponse({ id: "envoye-1" });
+          }
+          return jsonResponse({
+            id: "orig",
+            threadId: "t1",
+            labelIds: ["SENT"],
+            payload: {
+              headers: [
+                { name: "From", value: "moi@example.com" },
+                { name: "To", value: "Salle <salle@example.com>, Presse <presse@example.com>" },
+                { name: "Cc", value: "cc@example.com" },
+                { name: "Subject", value: "Validation photos Dina" },
+                { name: "Message-ID", value: "<msg@example.com>" },
+                { name: "References", value: "<ref@example.com>" },
+              ],
+            },
+          });
+        },
+      },
+    ];
+
+    const id = await withHttpDouble(routes, () => sendGmailReply("orig", "Merci"));
+
+    expect(id).toBe("envoye-1");
+    expect(sentBody?.threadId).toBe("t1");
+    const raw = Buffer.from(sentBody?.raw ?? "", "base64").toString("utf-8");
+    expect(raw).toContain("To: salle@example.com, presse@example.com");
+    expect(raw).toContain("Cc: cc@example.com");
+    expect(raw).toContain("In-Reply-To: <msg@example.com>");
+    expect(raw).toContain("References: <ref@example.com> <msg@example.com>");
+    expect(raw).toContain("Subject: Re: Validation photos Dina");
+    expect(raw).toContain("Merci");
+  });
+
+  it("encode un sujet non ASCII et un destinataire sans chevrons", async () => {
+    let sentBody: { raw?: string } | undefined;
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /^https:\/\/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/messages/,
+        response: (input, init) => {
+          if (input.endsWith("/messages/send")) {
+            sentBody = JSON.parse(String(init.body));
+            return jsonResponse({});
+          }
+          return jsonResponse({
+            id: "orig",
+            threadId: "t1",
+            payload: {
+              headers: [
+                { name: "From", value: "expediteur@example.com" },
+                { name: "Subject", value: "Accréditation" },
+              ],
+            },
+          });
+        },
+      },
+    ];
+
+    const id = await withHttpDouble(routes, () => sendGmailReply("orig", "Ok"));
+
+    expect(id).toBe("");
+    const raw = Buffer.from(sentBody?.raw ?? "", "base64").toString("utf-8");
+    expect(raw).toContain("To: expediteur@example.com");
+    expect(raw).toContain("Subject: =?UTF-8?B?");
+  });
+
+  it("envoie un message simple et rend son identifiant", async () => {
+    let sentBody: { raw?: string } | undefined;
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /messages\/send/,
+        response: (_input, init) => {
+          sentBody = JSON.parse(String(init.body));
+          return jsonResponse({ id: "envoye-2" });
+        },
+      },
+    ];
+
+    const id = await withHttpDouble(routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps")
+    );
+
+    expect(id).toBe("envoye-2");
+    const raw = Buffer.from(sentBody?.raw ?? "", "base64").toString("utf-8");
+    expect(raw).toContain("To: dest@example.com");
+    expect(raw).toContain("Subject: Hello");
+    expect(raw).toContain("Corps");
+  });
+});
+
+describe("calendrier — lecture et mutations", () => {
+  it("met a jour puis supprime un evenement", async () => {
+    const methods: string[] = [];
+    let patchBody: unknown;
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /events\/evt-1/,
+        response: (_input, init) => {
+          methods.push(String(init.method));
+          if (init.method === "PATCH") patchBody = JSON.parse(String(init.body));
+          return jsonResponse({});
+        },
+      },
+    ];
+
+    await withHttpDouble(routes, async () => {
+      await updateGoogleCalendarEvent("evt-1", { summary: "Modifie" });
+      await deleteGoogleCalendarEvent("evt-1");
+    });
+
+    expect(methods).toEqual(["PATCH", "DELETE"]);
+    expect(patchBody).toEqual({ summary: "Modifie" });
+  });
+
+  it("normalise les evenements Google du jour", async () => {
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /events\?/,
+        response: () =>
+          jsonResponse({
+            items: [
+              {
+                id: "e1",
+                summary: "Concert",
+                start: { dateTime: "2026-12-01T20:00:00Z" },
+                end: { dateTime: "2026-12-01T23:00:00Z" },
+                location: "Trabendo",
+                description: "Live",
+                colorId: "1",
+              },
+              { start: { date: "2026-12-02" }, end: { date: "2026-12-03" } },
+            ],
+          }),
+      },
+    ];
+
+    const events = await withHttpDouble(routes, () =>
+      fetchGoogleCalendarEvents("2026-12-01", "2026-12-03")
+    );
+
+    expect(events).toEqual([
+      {
+        id: "e1",
+        summary: "Concert",
+        start: "2026-12-01T20:00:00Z",
+        end: "2026-12-01T23:00:00Z",
+        location: "Trabendo",
+        description: "Live",
+        colorId: "1",
+      },
+      {
+        id: "",
+        summary: "(Sans titre)",
+        start: "2026-12-02",
+        end: "2026-12-03",
+        location: undefined,
+        description: undefined,
+        colorId: undefined,
+      },
+    ]);
+  });
+
+  it("rend une liste vide sans evenement", async () => {
+    const routes: HttpDoubleRoute[] = [
+      { match: /events\?/, response: () => jsonResponse({}) },
+    ];
+
+    await expect(
+      withHttpDouble(routes, () => fetchGoogleCalendarEvents("2026-12-01", "2026-12-02"))
+    ).resolves.toEqual([]);
   });
 });
