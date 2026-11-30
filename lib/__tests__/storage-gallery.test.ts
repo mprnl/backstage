@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { GalleryData } from "@/lib/types";
+import type { GalleryData, GalleryItem } from "@/lib/types";
 
 const core = { readOrCreate: vi.fn(), mutateJson: vi.fn() };
 
@@ -23,12 +23,12 @@ beforeEach(() => {
   );
 });
 
-function galleryItem(overrides: Record<string, unknown> = {}) {
+function galleryItem(overrides: Partial<GalleryItem> = {}): GalleryItem {
   return {
     id: "g1",
+    concertId: "c1",
     title: "Shooting Rapstar",
-    client: "Rapstar",
-    status: "selecting" as const,
+    status: "selecting",
     totalPhotos: 120,
     selectedPhotos: 0,
     editedPhotos: 0,
