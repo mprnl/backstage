@@ -15,7 +15,7 @@ const openai = vi.hoisted(() => {
 vi.mock("@/lib/config", () => config);
 vi.mock("openai", () => ({ default: openai.ctor }));
 
-const { groqJson } = await import("@/lib/ai-providers/groq");
+const { groqJson, isGroqConfigured } = await import("@/lib/ai-providers/groq");
 
 function completion(content: string) {
   return { choices: [{ message: { content } }] };
@@ -43,6 +43,18 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe("isGroqConfigured", () => {
+  it("detecte une cle unique ou un pool", () => {
+    expect(isGroqConfigured()).toBe(true);
+
+    setConfig({ GROQ_API_KEY: undefined });
+    expect(isGroqConfigured()).toBe(false);
+
+    setConfig({ GROQ_API_KEY: undefined, GROQ_API_KEYS: "k1, k2" });
+    expect(isGroqConfigured()).toBe(true);
+  });
 });
 
 describe("groqJson", () => {

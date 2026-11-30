@@ -177,6 +177,13 @@ function scheduleHtml(lessons: unknown[]) {
 
 const lessons = [
   {
+    uuid: "u2",
+    schoolSubject: { name: "Physique" },
+    startDate: "3000",
+    endDate: "4000",
+    lessonStatus: "Actif",
+  },
+  {
     uuid: "u1",
     schoolSubject: { name: "Maths" },
     rooms: [{ name: "Salle 1" }],
@@ -185,10 +192,10 @@ const lessons = [
     lessonStatus: "Actif",
   },
   {
-    uuid: "u2",
+    uuid: "u3",
     schoolSubject: { name: "Annule" },
-    startDate: "3000",
-    endDate: "4000",
+    startDate: "5000",
+    endDate: "6000",
     cancelDesc: "Annule",
   },
 ];
@@ -212,7 +219,10 @@ describe("fetchCesarSchedule", () => {
   it("suit connexion, session courante et EDT jusqu'aux seances", async () => {
     http.request.mockImplementation(async (url: string, init: RequestInit) => {
       if (url.endsWith("/connexion") && init.method !== "POST") {
-        return new Response(loginHtml, { status: 200 });
+        return new Response(loginHtml, {
+          status: 200,
+          headers: { "set-cookie": "cesar_session=abc; Path=/" },
+        });
       }
       if (url.endsWith("/connexion")) {
         return new Response(null, { status: 302, headers: { location: "/" } });
@@ -230,12 +240,16 @@ describe("fetchCesarSchedule", () => {
 
     expect(courses).toEqual([
       expect.objectContaining({ uuid: "u1", subject: "Maths", start: 1000, end: 2000 }),
+      expect.objectContaining({ uuid: "u2", subject: "Physique", start: 3000, end: 4000 }),
     ]);
     const loginPost = http.request.mock.calls.find(
       ([url, init]) => url.endsWith("/connexion") && init.method === "POST"
     );
     expect((loginPost?.[1].body as URLSearchParams).get("_username")).toBe("mat");
     expect((loginPost?.[1].body as URLSearchParams).get("_password")).toBe("secret");
+    expect(loginPost?.[1].headers).toMatchObject({
+      Cookie: "cesar_session=abc",
+    });
 
     const sessionPost = http.request.mock.calls.find(([url]) =>
       url.endsWith("/session/update")

@@ -177,6 +177,21 @@ describe("sendFcmToAll", () => {
     );
   });
 
+  it("traite un corps d'erreur non JSON", async () => {
+    http.request.mockResolvedValue(new Response("<html>panne</html>", { status: 500 }));
+    const { sendFcmToAll } = await loadFcm();
+
+    await expect(sendFcmToAll({ title: "t", body: "b" })).resolves.toEqual({
+      sent: false,
+      devices: 1,
+    });
+    expect(logger.serverLog).toHaveBeenCalledWith(
+      "fcm",
+      "error",
+      expect.stringContaining("envoi refuse (500")
+    );
+  });
+
   it("rend false quand l'authentification echoue", async () => {
     authDeps.getClient.mockRejectedValue(new Error("auth"));
     const { sendFcmToAll } = await loadFcm();
