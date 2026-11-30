@@ -96,3 +96,26 @@ describe("unifiedSearch", () => {
     expect(result.facts[0].content).toBe("J'adore le jazz");
   });
 });
+
+describe("unifiedSearch — tags IA", () => {
+  it("retrouve un lien par un tag genere", async () => {
+    mockStorage.getWatchLater.mockResolvedValue({
+      items: [
+        {
+          id: "w1",
+          title: "Concert",
+          description: "",
+          source: "example.com",
+          url: "https://example.com",
+          read: false,
+          createdAt: "",
+          aiTags: ["photographie", "concert"],
+        },
+      ],
+    });
+
+    const result = await unifiedSearch("photographie");
+
+    expect(result.watchLater).toHaveLength(1);
+  });
+});
