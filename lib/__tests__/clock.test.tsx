@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { act, renderHook } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useNow } from "@/lib/clock";
@@ -29,6 +30,14 @@ describe("useNow", () => {
 
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("rend 0 cote serveur pour eviter une divergence d'hydratation", () => {
+    function Clock() {
+      return <span>{useNow()}</span>;
+    }
+
+    expect(renderToString(<Clock />)).toContain(">0<");
   });
 
   it("partage l'horloge entre deux consommateurs", () => {
