@@ -51,9 +51,16 @@ export function computeNextRecurrence(dueAt: string, recurrence: Reminder["recur
     case "weekly":
       d.setDate(d.getDate() + 7);
       break;
-    case "monthly":
+    case "monthly": {
+      // `setMonth` seul deborde : le 31 janvier deviendrait le 3 mars. On
+      // conserve le jour d'origine, borne au dernier jour du mois cible.
+      const day = d.getDate();
+      d.setDate(1);
       d.setMonth(d.getMonth() + 1);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      d.setDate(Math.min(day, lastDay));
       break;
+    }
   }
   return d.toISOString();
 }
