@@ -234,3 +234,19 @@ describe("WatchLaterPage", () => {
     );
   });
 });
+
+describe("WatchLaterPage — formulaire", () => {
+  it("referme le formulaire sans creer de lien", async () => {
+    const user = userEvent.setup();
+    const { calls } = setup();
+    await screen.findByText("Lien alpha");
+
+    await user.click(screen.getByRole("button", { name: /Ajouter un lien/ }));
+    expect(screen.getByLabelText("Adresse du lien")).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Annuler" }));
+
+    expect(screen.queryByLabelText("Adresse du lien")).toBeNull();
+    expect(calls.some((c) => c.name === "create")).toBe(false);
+  });
+});
