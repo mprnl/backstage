@@ -1,0 +1,105 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { defineAction, defineModule } from "@backstage/module-kit";
+import { clearEventHandlers, emit, on } from "@/lib/kernel/events";
+import { renderModulePrompts } from "@/lib/kernel/prompt";
+import { createRegistry } from "@/lib/kernel/registry-core";
+import { modulesRoot } from "@/lib/kernel/module-admin";
+import { updateModule } from "@/lib/kernel/module-lifecycle";
+
+afterEach(() => {
+  clearEventHandlers();
+  vi.restoreAllMocks();
+});
+
+describe("bus d'evenements", () => {
+  it("journalise le rejet d'un abonne asynchrone sans interrompre les autres", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const second = vi.fn();
+    on("demo", async () => Promise.reject(new Error("boom")));
+    on("demo", second);
+
+    emit("demo", { id: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(second).toHaveBeenCalledWith({ id: 1 });
+    expect(error).toHaveBeenCalledWith(
+      '[events] Abonne en echec sur "demo"',
+      expect.any(Error)
+    );
+  });
+});
+
+describe("prompts de module", () => {
+  it("retire un bloc qui leve et journalise avec le logger par defaut", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const registry = {
+      prompts: [
+        {
+          moduleId: "casse",
+          contribution: {
+            id: "p1",
+            priority: 1,
+            render: () => {
+              throw new Error("boom");
+            },
+          },
+        },
+      ],
+    } as never;
+
+    await expect(renderModulePrompts(registry)).resolves.toBe("");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("casse"), expect.any(Error));
+  });
+});
+
+describe("registre", () => {
+  it("ignore un module active mais absent, avec le logger par defaut", () => {
+    const registry = createRegistry([], { enabled: ["absent"] });
+
+    expect(registry.modules).toEqual([]);
+  });
+
+  it("rend undefined pour une action inconnue et l'action pour un nom connu", async () => {
+    const definition = defineModule({
+      id: "demo",
+      apiVersion: 1,
+      version: "1.0.0",
+      label: "Demo",
+      selectionDescription: "Demo.",
+      description: "Demo.",
+      actions: {
+        ping: defineAction({
+          name: "ping",
+          input: z.object({}),
+          run: async () => "pong",
+        }),
+      },
+    });
+    const registry = createRegistry([definition]);
+
+    expect(registry.action("inconnue")).toBeUndefined();
+    expect(registry.action("demo.ping")).toBeDefined();
+  });
+});
+
+describe("administration des modules", () => {
+  it("utilise le repertoire courant comme racine", () => {
+    expect(modulesRoot()).toBe(process.cwd());
+  });
+
+  it("refuse de mettre a jour un module absent du lock", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "backstage-kernel-"));
+    try {
+      await expect(
+        updateModule({ root, id: "absent", kernelApi: 1 })
+      ).rejects.toThrow('Module "absent" inconnu du lock');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
