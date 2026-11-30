@@ -86,6 +86,16 @@ describe("api — routes de domaine", () => {
     expect(lastCall()[1].method).toBe("POST");
   });
 
+  it("lit le rail des modules et les listes Microsoft To Do", async () => {
+    respondWith({ items: [] });
+
+    await api.moduleRail();
+    expect(lastCall()[0]).toBe("/api/modules/rail");
+
+    await api.todo.lists();
+    expect(lastCall()[0]).toBe("/api/todo");
+  });
+
   it("encode la liste et la tache Microsoft To Do", async () => {
     respondWith({ tasks: [] });
 
