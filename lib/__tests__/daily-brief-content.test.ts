@@ -150,6 +150,16 @@ describe("generateDailyBrief — contenu", () => {
     expect(brief.events).toHaveLength(5);
   });
 
+  it("continue quand les sources externes echouent", async () => {
+    google.fetchGmailMessages.mockRejectedValue(new Error("Gmail absent"));
+    storage.getCalendar.mockRejectedValue(new Error("calendrier absent"));
+    google.fetchGoogleCalendarEvents.mockRejectedValue(new Error("Google absent"));
+
+    await expect(generateDailyBrief()).resolves.toBe("Brief");
+
+    expect(storage.writeJsonAtomic).toHaveBeenCalledTimes(1);
+  });
+
   it("ecrit un brief minimal quand la journee est vide", async () => {
     const summary = await generateDailyBrief();
 
