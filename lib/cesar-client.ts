@@ -73,7 +73,7 @@ export function _extractLessonsJson(html: string): string {
 
 /** Année académique courante au format CESAR ("2026-2027" à partir de septembre). */
 export function currentAcademicYear(now = new Date()): string {
-  const y = now.getMonth() >= 7 ? now.getFullYear() : now.getFullYear() - 1;
+  const y = now.getMonth() >= 8 ? now.getFullYear() : now.getFullYear() - 1;
   return `${y}-${y + 1}`;
 }
 
