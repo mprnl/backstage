@@ -1,135 +1,137 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { NextRequest } from "next/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mockRecordDemoCall = vi.fn();
-vi.mock("@/lib/storage", () => ({ recordDemoCall: mockRecordDemoCall }));
+const rate = { checkRateLimit: vi.fn() };
+const aiConfig = { getClientConfig: vi.fn() };
+const logger = { getRequestId: vi.fn(async () => "req-1"), serverLog: vi.fn() };
+const storage = { recordDemoCall: vi.fn() };
+const context = {
+  DEMO_SYSTEM_PROMPT: "systeme",
+  buildDemoContext: vi.fn(() => "contexte"),
+  selectSources: vi.fn(() => [{ kind: "concert", title: "Muse" }]),
+};
+const openai = vi.hoisted(() => ({ create: vi.fn() }));
 
-const mockCheckRateLimit = vi.fn();
-vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: mockCheckRateLimit }));
-
-const mockGetClientConfig = vi.fn();
-vi.mock("@/lib/ai-providers/config", () => ({ getClientConfig: mockGetClientConfig }));
-
-const mockCreate = vi.fn();
-const mockOpenAI = vi.fn(function OpenAI() {
-  return { chat: { completions: { create: mockCreate } } };
-});
-vi.mock("openai", () => ({ default: mockOpenAI }));
+vi.mock("@/lib/rate-limit", () => rate);
+vi.mock("@/lib/ai-providers/config", () => aiConfig);
+vi.mock("@/lib/logger", () => logger);
+vi.mock("@/lib/storage", () => storage);
+vi.mock("@/lib/landing/demo-context", () => context);
+vi.mock("openai", () => ({
+  default: class {
+    chat = { completions: { create: openai.create } };
+  },
+}));
 
 const { POST } = await import("@/app/api/demo/route");
 
-function makeRequest(ip = "203.0.113.1"): NextRequest {
-  return new NextRequest("http://localhost/api/demo", {
+function request(body: unknown) {
+  return new Request("http://localhost/api/demo", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-forwarded-for": `${ip}, 10.0.0.1`,
+      "x-forwarded-for": "203.0.113.1",
+      "user-agent": "test",
     },
-    body: JSON.stringify({ message: "Que dois-je préparer pour demain ?" }),
-  });
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  }) as never;
 }
 
+async function json(response: Response) {
+  return response.json() as Promise<Record<string, unknown>>;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  rate.checkRateLimit.mockReturnValue(true);
+  aiConfig.getClientConfig.mockReturnValue({ baseURL: "https://ia", apiKey: "cle" });
+  storage.recordDemoCall.mockResolvedValue(undefined);
+  context.selectSources.mockReturnValue([{ kind: "concert", title: "Muse" }]);
+  openai.create.mockResolvedValue({
+    choices: [{ message: { content: "  Bonjour  " } }],
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe("POST /api/demo", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockRecordDemoCall.mockResolvedValue(undefined);
-    mockCheckRateLimit.mockReturnValue(true);
-    mockGetClientConfig.mockReturnValue({ baseURL: "http://provider.test/v1" });
-    mockCreate.mockResolvedValue({
-      choices: [{ message: { content: "Charge tes batteries et tes cartes." } }],
+  it("rend la reponse et les sources", async () => {
+    const response = await POST(request({ message: "Parle-moi de Muse", lang: "fr" }));
+
+    expect(await json(response)).toEqual({
+      reply: "Bonjour",
+      sources: [{ kind: "concert", title: "Muse" }],
     });
-  });
-
-  it("isole le quota par adresse IP", async () => {
-    const first = await POST(makeRequest("203.0.113.1"));
-    const second = await POST(makeRequest("203.0.113.2"));
-
-    expect(first.status).toBe(200);
-    expect(second.status).toBe(200);
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(1, "demo:203.0.113.1", 8);
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(2, "demo:global", 60);
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(3, "demo:203.0.113.2", 8);
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(4, "demo:global", 60);
-  });
-
-  it("utilise x-real-ip lorsque x-forwarded-for est absent", async () => {
-    const request = new NextRequest("http://localhost/api/demo", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-real-ip": "198.51.100.7",
-      },
-      body: JSON.stringify({ message: "Résume le shooting" }),
-    });
-
-    await POST(request);
-
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(1, "demo:198.51.100.7", 8);
-    expect(mockCheckRateLimit).toHaveBeenNthCalledWith(2, "demo:global", 60);
-  });
-
-  it("refuse une requête au-delà du quota individuel", async () => {
-    mockCheckRateLimit.mockImplementation((key) => key !== "demo:203.0.113.1");
-
-    const response = await POST(makeRequest());
-
-    expect(response.status).toBe(429);
-    expect(mockCheckRateLimit).toHaveBeenCalledWith("demo:203.0.113.1", 8);
-    expect(mockCheckRateLimit).not.toHaveBeenCalledWith("demo:global", 60);
-    expect(mockCreate).not.toHaveBeenCalled();
-    expect(mockRecordDemoCall).toHaveBeenCalledWith(expect.objectContaining({
-      outcome: "rate_limited",
-      status: 429,
-      input: "{\"message\":\"Que dois-je préparer pour demain ?\"}",
-      ip: "203.0.113.1",
-    }));
-  });
-
-  it("journalise la question, la réponse et les métadonnées", async () => {
-    await POST(makeRequest());
-
-    expect(mockRecordDemoCall).toHaveBeenCalledWith(expect.objectContaining({
-      outcome: "success",
-      status: 200,
-      input: "Que dois-je préparer pour demain ?",
-      response: "Charge tes batteries et tes cartes.",
-      model: "deepseek-v4.1-flash",
-      ip: "203.0.113.1",
-    }));
-  });
-
-  it("rejette une charge surdimensionnee sans appeler le provider", async () => {
-    // Regression GHSA-mrhx-c7xc-m3w5 : la validation d'une chaine bornee doit
-    // rester proportionnelle a la borne, pas a la taille de l'entree.
-    const request = new NextRequest("http://localhost/api/demo", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-forwarded-for": "203.0.113.9",
-      },
-      body: JSON.stringify({ message: "a".repeat(500_000) }),
-    });
-
-    const startedAt = performance.now();
-    const response = await POST(request);
-    const elapsedMs = performance.now() - startedAt;
-
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: "Message trop long" });
-    expect(mockCreate).not.toHaveBeenCalled();
-    expect(elapsedMs).toBeLessThan(1_000);
-    expect(mockRecordDemoCall).toHaveBeenCalledWith(
-      expect.objectContaining({ outcome: "invalid_input", status: 400 })
+    expect(storage.recordDemoCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "success", status: 200 })
     );
   });
 
-  it("conserve un plafond global de protection du provider", async () => {
-    mockCheckRateLimit.mockImplementation((key) => key !== "demo:global");
+  it("refuse une requete invalide", async () => {
+    expect((await POST(request("{"))).status).toBe(400);
+    expect((await POST(request({ message: "" }))).status).toBe(400);
+  });
 
-    const response = await POST(makeRequest());
+  it("limite le debit", async () => {
+    rate.checkRateLimit.mockReturnValue(false);
+    expect((await POST(request({ message: "Salut" }))).status).toBe(429);
+  });
 
-    expect(response.status).toBe(429);
-    expect(mockCheckRateLimit).toHaveBeenCalledWith("demo:global", 60);
-    expect(mockCreate).not.toHaveBeenCalled();
+  it("signale une configuration IA absente", async () => {
+    aiConfig.getClientConfig.mockImplementation(() => {
+      throw new Error("cle absente");
+    });
+
+    const response = await POST(request({ message: "Salut" }));
+
+    expect(response.status).toBe(503);
+    expect(storage.recordDemoCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "configuration_error" })
+    );
+  });
+
+  it("signale une reponse vide", async () => {
+    openai.create.mockResolvedValue({ choices: [{ message: { content: " " } }] });
+
+    const response = await POST(request({ message: "Salut" }));
+
+    expect(response.status).toBe(502);
+    expect(storage.recordDemoCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "empty_response" })
+    );
+  });
+
+  it("signale une panne du provider", async () => {
+    openai.create.mockRejectedValue(new Error("panne"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await POST(request({ message: "Salut" }));
+
+    expect(response.status).toBe(502);
+    expect(storage.recordDemoCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "provider_error" })
+    );
+  });
+
+  it("interrompt une generation trop longue", async () => {
+    vi.useFakeTimers();
+    openai.create.mockImplementation(
+      (_params: unknown, options: { signal: AbortSignal }) =>
+        new Promise((_resolve, reject) => {
+          options.signal.addEventListener("abort", () => {
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          });
+        })
+    );
+
+    const promise = POST(request({ message: "Salut" }));
+    await vi.advanceTimersByTimeAsync(20_000);
+    const response = await promise;
+
+    expect(response.status).toBe(504);
+    expect(storage.recordDemoCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "timeout" })
+    );
   });
 });

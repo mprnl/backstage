@@ -256,3 +256,83 @@ describe("createChatStream", () => {
     expect(finish).not.toHaveBeenCalled();
   });
 });
+
+describe("journal en echec", () => {
+  it("n'empeche pas la reponse quand logActivity rejette", async () => {
+    storage.logActivity.mockRejectedValue(new Error("log"));
+    const response = await confirm.POST(post({ name: "add" }));
+    expect(response.status).toBe(200);
+    await Promise.resolve();
+  });
+
+  it("n'empeche pas le lot quand logActivity rejette", async () => {
+    storage.logActivity.mockRejectedValue(new Error("log"));
+    const response = await batch.POST(post({ actions: [{ name: "add" }] }));
+    expect(response.status).toBe(200);
+    await Promise.resolve();
+  });
+});
+
+describe("arret avec corps illisible", () => {
+  it("refuse un JSON invalide", async () => {
+    const response = await stop.POST(
+      new Request("http://localhost/api", { method: "POST", body: "{" }) as never
+    );
+    expect(response.status).toBe(400);
+  });
+});
+
+describe("battements de coeur SSE", () => {
+  it("emet un keep-alive sur le flux de reprise", async () => {
+    vi.useFakeTimers();
+    runs.getRun.mockReturnValue({ finished: false });
+    runs.snapshotOf.mockReturnValue({ type: "snapshot" });
+    runs.subscribe.mockReturnValue(() => undefined);
+
+    const response = await streamRoute.GET(getRequest("s1"));
+    const reader = response.body!.getReader();
+    await reader.read();
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    const heartbeat = await reader.read();
+    expect(new TextDecoder().decode(heartbeat.value)).toContain("keep-alive");
+
+    await reader.cancel();
+    vi.useRealTimers();
+  });
+
+  it("diffuse un evenement recu apres l'abonnement", async () => {
+    let listener: ((event: unknown) => void) | undefined;
+    runs.getRun.mockReturnValue({ finished: false });
+    runs.snapshotOf.mockReturnValue({ type: "snapshot" });
+    runs.subscribe.mockImplementation((_run, handler) => {
+      listener = handler;
+      return () => undefined;
+    });
+
+    const response = await streamRoute.GET(getRequest("s1"));
+    const reader = response.body!.getReader();
+    await reader.read();
+
+    listener?.({ type: "delta", content: "bonjour" });
+    const chunk = await reader.read();
+
+    expect(new TextDecoder().decode(chunk.value)).toContain('"type":"delta"');
+    await reader.cancel();
+  });
+
+  it("emet un keep-alive sur le flux de generation", async () => {
+    vi.useFakeTimers();
+    runs.subscribe.mockReturnValue(() => undefined);
+    runs.publish.mockReturnValue(undefined);
+
+    const stream = createChatStream({} as never, () => new Promise(() => undefined));
+    const reader = stream.getReader();
+    await vi.advanceTimersByTimeAsync(15_000);
+    const heartbeat = await reader.read();
+
+    expect(new TextDecoder().decode(heartbeat.value)).toContain("keep-alive");
+    await reader.cancel();
+    vi.useRealTimers();
+  });
+});
