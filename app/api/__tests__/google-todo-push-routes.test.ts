@@ -215,3 +215,13 @@ describe("push", () => {
     expect((await pushRoute.DELETE(request({}))).status).toBe(400);
   });
 });
+
+describe("push — corps illisible", () => {
+  it("traite un PUT sans JSON comme un payload vide", async () => {
+    subscriptions.getSubscriptions.mockResolvedValue([]);
+    const response = await pushRoute.PUT(
+      new Request("http://localhost/api/push", { method: "PUT", body: "{" }) as never
+    );
+    expect(response.status).toBe(200);
+  });
+});

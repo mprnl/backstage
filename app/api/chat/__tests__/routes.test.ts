@@ -336,3 +336,40 @@ describe("battements de coeur SSE", () => {
     vi.useRealTimers();
   });
 });
+
+describe("journal en echec sur les chemins d'erreur", () => {
+  it("avale le rejet du journal quand l'outil echoue", async () => {
+    tools.runTool.mockResolvedValue({ status: "error", text: "refus" });
+    results.isFailedStatus.mockReturnValue(true);
+    storage.logActivity.mockRejectedValue(new Error("log"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await confirm.POST(post({ name: "add" }));
+    expect(response.status).toBe(500);
+    await Promise.resolve();
+    spy.mockRestore();
+  });
+
+  it("avale le rejet du journal quand l'outil leve", async () => {
+    tools.runTool.mockRejectedValue(new Error("boom"));
+    storage.logActivity.mockRejectedValue(new Error("log"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await confirm.POST(post({ name: "add" }));
+    expect(response.status).toBe(500);
+    await Promise.resolve();
+    spy.mockRestore();
+  });
+
+  it("avale le rejet du journal dans un lot en echec", async () => {
+    tools.runTool.mockResolvedValue({ status: "error", text: "refus" });
+    results.isFailedStatus.mockReturnValue(true);
+    storage.logActivity.mockRejectedValue(new Error("log"));
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const response = await batch.POST(post({ actions: [{ name: "add" }] }));
+    expect(response.status).toBe(200);
+    await Promise.resolve();
+    spy.mockRestore();
+  });
+});
