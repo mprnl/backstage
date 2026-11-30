@@ -30,6 +30,13 @@ const items = [
 
 type Handler = (moduleId: string, name: string, input: unknown) => Promise<unknown>;
 
+type ToastInput = {
+  message: string;
+  tone?: string;
+  duration?: number;
+  action?: { label: string; onClick: () => void };
+};
+
 function setup(options: {
   load?: () => Promise<unknown>;
   create?: (input: unknown) => Promise<unknown>;
@@ -54,7 +61,7 @@ function setup(options: {
     }
     return null;
   });
-  const show = vi.fn(() => "toast-1");
+  const show = vi.fn<(toast: ToastInput) => string>(() => "toast-1");
   const dismiss = vi.fn();
   const toasts = { show, dismiss };
 
