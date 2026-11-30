@@ -126,3 +126,50 @@ describe("getAnthropicClientConfig — baseURL", () => {
     expect(getAnthropicClientConfig().baseURL).toBe("https://example.test/go");
   });
 });
+
+describe("anthropic — outils et blocs de contenu", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("convertit les outils du flux", async () => {
+    mockCreate.mockResolvedValue(fakeStream([STOP]));
+    for await (const _event of streamAnthropic(
+      "test-model",
+      [{ role: "user", content: "hi" }],
+      [{ name: "ping", description: "x", parameters: { type: "object", properties: {} } }]
+    )) {
+      // consommation
+    }
+
+    const payload = mockCreate.mock.calls[0]?.[0] as {
+      tools?: { name: string; input_schema: unknown }[];
+    };
+    expect(payload.tools?.[0]).toEqual({
+      name: "ping",
+      description: "x",
+      input_schema: { type: "object", properties: {} },
+    });
+  });
+
+  it("rend le texte concatene et les appels d'outils", async () => {
+    mockCreate.mockResolvedValue({
+      content: [
+        { type: "text", text: "Bon" },
+        { type: "text", text: "jour" },
+        { type: "tool_use", id: "t1", name: "ping", input: { x: 1 } },
+      ],
+    });
+
+    const result = await chatAnthropic(
+      "test-model",
+      [{ role: "user", content: "hi" }],
+      []
+    );
+
+    expect(result).toEqual({
+      content: "Bon\njour",
+      toolCalls: [{ id: "t1", name: "ping", arguments: '{"x":1}' }],
+    });
+  });
+});

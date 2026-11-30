@@ -303,7 +303,8 @@ Toujours importer depuis `@/lib/types`.
   mutation** et n'appellent pas le backend IA. `e2e/.auth/` ne se committe pas.
 - **Couverture** : `bun run test:coverage` écrit `coverage/coverage-final.json`.
   `bun run coverage:functions` lit ce fichier et liste les fonctions jamais
-  appelées dans `lib/`, `modules/` et `app/actions/` (code 1 si une manque,
+  appelées dans `lib/`, `modules/`, `packages/`, `app/api/` et `app/actions/`
+  (code 1 si une manque,
   `--warn` pour la CI en observation, exclusions justifiées dans
   `scripts/coverage-functions.ts`). Le workflow `coverage.yml` publie la liste
   dans le job summary sans bloquer ; le gate bloquant reste `ci.yml`.

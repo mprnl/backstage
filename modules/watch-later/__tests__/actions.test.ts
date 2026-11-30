@@ -160,3 +160,20 @@ describe("actions du module a voir plus tard", () => {
     expect(result).toBeNull();
   });
 });
+
+describe("timeout du resume automatique", () => {
+  it("rend le lien sans attendre un resume bloque", async () => {
+    vi.useFakeTimers();
+    service.addWatchLaterItem.mockResolvedValue(stored);
+    summary.summarizePage.mockReturnValue(new Promise(() => undefined));
+
+    const promise = runAction("createWatchLaterAction", {
+      url: "https://example.com",
+      title: "Test",
+    });
+    await vi.advanceTimersByTimeAsync(15_000);
+
+    await expect(promise).resolves.toMatchObject({ id: "1" });
+    vi.useRealTimers();
+  });
+});

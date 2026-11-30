@@ -139,7 +139,7 @@ export interface ModuleDoctorIssue {
 }
 
 /** Vivacite systeme : `kill(pid, 0)` reussit, ou EPERM si le pid appartient a un autre compte. */
-function defaultIsProcessAlive(pid: number): boolean {
+export function defaultIsProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
     return true;

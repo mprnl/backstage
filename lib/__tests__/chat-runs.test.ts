@@ -7,6 +7,8 @@ import {
   publish,
   snapshotOf,
   subscribe,
+  listenerCount,
+  activeRunCount,
 } from "@/lib/chat-runs";
 import type { ChatTransportEvent } from "@/lib/chat-run-types";
 
@@ -173,5 +175,24 @@ describe("chat-runs", () => {
 
     expect(run.aborted).toBe(false);
     expect(spy).not.toHaveBeenCalled();
+  });
+});
+
+describe("diagnostic des runs", () => {
+  it("compte les abonnes et les generations actives", () => {
+    const before = activeRunCount();
+    const run = createRun("run-diagnostic");
+    const first = subscribe(run, () => undefined, false);
+    const second = subscribe(run, () => undefined, false);
+
+    expect(listenerCount(run)).toBe(2);
+    expect(activeRunCount()).toBe(before + 1);
+
+    first();
+    expect(listenerCount(run)).toBe(1);
+    second();
+
+    finishRun(run, "fin");
+    expect(activeRunCount()).toBe(before);
   });
 });

@@ -27,7 +27,14 @@ vi.mock("@/lib/storage-core", () => ({
   ),
 }));
 
-const { createPairCode, redeemPairCode, authenticateDevice, listDevices, removeDevice } =
+const {
+  createPairCode,
+  redeemPairCode,
+  authenticateDevice,
+  listDevices,
+  removeDevice,
+  touchDevice,
+} =
   await import("@/lib/fcm-devices");
 
 const TOKEN = "fcm-token-de-test-0123456789";
@@ -95,6 +102,56 @@ describe("fcm-devices — appairage", () => {
     const { code } = await createPairCode();
     await redeemPairCode(code, TOKEN);
     await removeDevice(TOKEN);
+    expect(await listDevices()).toEqual([]);
+  });
+});
+
+describe("fcm-devices — entretien", () => {
+  beforeEach(() => {
+    store.clear();
+    vi.clearAllMocks();
+  });
+
+  it("purge les codes expires en creant un nouveau code", async () => {
+    const first = await createPairCode();
+    const codes = store.get("fcm-pair-codes.json") as {
+      codes: { code: string; createdAt?: string; expiresAt: string }[];
+    };
+    codes.codes.push({ code: "expire", createdAt: "", expiresAt: "2000-01-01T00:00:00.000Z" });
+    store.set("fcm-pair-codes.json", codes);
+
+    const second = await createPairCode();
+
+    expect(second.code).not.toBe(first.code);
+    const after = store.get("fcm-pair-codes.json") as { codes: { code: string }[] };
+    expect(after.codes.some((entry) => entry.code === "expire")).toBe(false);
+  });
+
+  it("remplace le secret d'un appareil deja appaire", async () => {
+    const first = await createPairCode();
+    const firstSecret = (await redeemPairCode(first.code, TOKEN))!.secret;
+    const second = await createPairCode();
+    const secondSecret = (await redeemPairCode(second.code, TOKEN))!.secret;
+
+    expect(secondSecret).not.toBe(firstSecret);
+    expect(await authenticateDevice(TOKEN, secondSecret)).toBe(true);
+    expect(await authenticateDevice(TOKEN, firstSecret)).toBe(false);
+    expect(await listDevices()).toHaveLength(1);
+  });
+
+  it("met a jour la derniere activite d'un appareil connu", async () => {
+    const { code } = await createPairCode();
+    await redeemPairCode(code, TOKEN);
+    const before = (await listDevices())[0]!.lastSeenAt;
+
+    await touchDevice(TOKEN);
+
+    const after = (await listDevices())[0]!.lastSeenAt;
+    expect(after >= before).toBe(true);
+  });
+
+  it("ignore un appareil inconnu", async () => {
+    await expect(touchDevice("inconnu")).resolves.toBeUndefined();
     expect(await listDevices()).toEqual([]);
   });
 });

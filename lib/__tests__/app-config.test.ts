@@ -29,6 +29,7 @@ const {
   getConfigCachePath,
   clearConfigCache,
   getModel,
+  getTitleModel,
   healConfiguredModels,
 } = await import("@/lib/app-config");
 
@@ -102,6 +103,11 @@ describe("config", () => {
     const result = await getModel("code");
     expect(result.primary).toBe("qwen4-max");
     expect(result.alt).toBe("qwen4-max");
+  });
+
+  it("getTitleModel resout le modele economique des taches internes", async () => {
+    vi.mocked(readJsonSafe).mockResolvedValue({});
+    await expect(getTitleModel()).resolves.toBe("deepseek-v4.1-flash");
   });
 
   it("getModel retourne general et generalAlt pour le contexte general", async () => {

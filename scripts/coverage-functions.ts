@@ -24,7 +24,13 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 /** Dossiers dont chaque fonction doit finir couverte. */
-export const TARGET_PREFIXES = ["lib/", "modules/", "app/actions/"] as const;
+export const TARGET_PREFIXES = [
+  "lib/",
+  "modules/",
+  "packages/",
+  "app/api/",
+  "app/actions/",
+] as const;
 
 export interface Exclusion {
   /** Motif glob relatif a la racine du depot. */

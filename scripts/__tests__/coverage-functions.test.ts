@@ -91,20 +91,20 @@ describe("isExcluded", () => {
 });
 
 describe("findUncoveredFunctions", () => {
-  it("ne garde que le perimetre lib, modules et app/actions", () => {
+  it("ne garde que le perimetre applicatif mesure", () => {
     const result = findUncoveredFunctions(report(), { root });
     const files = result.files.map((file) => file.file);
     expect(files).toContain("lib/a.ts");
     expect(files).toContain("app/actions/search.ts");
-    expect(files).not.toContain("app/api/chat/route.ts");
+    expect(files).toContain("app/api/chat/route.ts");
     expect(files).not.toContain("components/ui/Button.tsx");
     expect(files).not.toContain("scripts/coverage-functions.ts");
   });
 
   it("compte les fonctions couvertes et non couvertes", () => {
     const result = findUncoveredFunctions(report(), { root });
-    expect(result.totalFunctions).toBe(5);
-    expect(result.uncoveredFunctions).toBe(3);
+    expect(result.totalFunctions).toBe(6);
+    expect(result.uncoveredFunctions).toBe(4);
   });
 
   it("dedouble le chemin absolu de la racine", () => {
@@ -126,6 +126,7 @@ describe("findUncoveredFunctions", () => {
     expect(result.files.map((file) => file.file)).toEqual([
       "lib/a.ts",
       "app/actions/search.ts",
+      "app/api/chat/route.ts",
     ]);
   });
 
@@ -134,8 +135,11 @@ describe("findUncoveredFunctions", () => {
       root,
       exclusions: [{ pattern: "lib/**", reason: "test" }],
     });
-    expect(result.files.map((file) => file.file)).toEqual(["app/actions/search.ts"]);
-    expect(result.totalFunctions).toBe(2);
+    expect(result.files.map((file) => file.file)).toEqual([
+      "app/actions/search.ts",
+      "app/api/chat/route.ts",
+    ]);
+    expect(result.totalFunctions).toBe(3);
   });
 
   it("ignore les fichiers sans fonction", () => {
@@ -151,7 +155,7 @@ describe("findUncoveredFunctions", () => {
 describe("formatText", () => {
   it("affiche le total et chaque fonction", () => {
     const text = formatText(findUncoveredFunctions(report(), { root }));
-    expect(text).toContain("Fonctions non couvertes : 3 / 5");
+    expect(text).toContain("Fonctions non couvertes : 4 / 6");
     expect(text).toContain("lib/a.ts (2/3)");
     expect(text).toContain("L9 unused");
     expect(text).toContain("L15 fonction anonyme");
@@ -196,7 +200,7 @@ describe("runCoverageFunctions", () => {
   it("sort en code 1 quand des fonctions manquent", async () => {
     const { code, logs } = run([]);
     expect(await code).toBe(1);
-    expect(logs[0]).toContain("Fonctions non couvertes : 3 / 5");
+    expect(logs[0]).toContain("Fonctions non couvertes : 4 / 6");
   });
 
   it("sort en code 0 en mode warning", async () => {

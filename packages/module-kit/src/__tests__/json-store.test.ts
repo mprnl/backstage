@@ -69,6 +69,20 @@ describe("jsonStore", () => {
     expect(makeStore({ legacyPath: "reminders.json" }).path).toBe("reminders.json");
   });
 
+  it("journalise une lecture invalide quand aucun logger n'est fourni", async () => {
+    storage.readOrCreate.mockResolvedValue({ reminders: [{ id: 1, title: "X" }] });
+    const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    const data = await makeStore({ log: undefined }).read();
+
+    expect(data).toEqual(fallback);
+    expect(spy).toHaveBeenCalledWith(
+      expect.stringContaining("[reminders]"),
+      expect.anything()
+    );
+    spy.mockRestore();
+  });
+
   it("rend les donnees validees en lecture", async () => {
     storage.readOrCreate.mockResolvedValue({
       reminders: [{ id: "1", title: "Appeler" }],

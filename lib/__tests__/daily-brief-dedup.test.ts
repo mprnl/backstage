@@ -118,3 +118,15 @@ describe("triggerDailyBrief — un seul envoi par jour", () => {
     expect(state.marks).toEqual([]);
   });
 });
+
+describe("triggerDailyBrief — purge de l'historique", () => {
+  it("oublie les marques de plus de sept jours avant d'ajouter celle du jour", async () => {
+    state.notified = {
+      briefs: [{ date: "2020-01-01", at: "2020-01-01T07:00:00.000Z" }],
+    };
+
+    const result = await triggerDailyBrief("cron");
+
+    expect(result).toMatchObject({ sent: true });
+  });
+});

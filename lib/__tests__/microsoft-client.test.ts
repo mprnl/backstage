@@ -26,6 +26,8 @@ import {
   getMicrosoftAccessToken,
   getDefaultTodoListId,
   createMicrosoftTodoTask,
+  updateMicrosoftTodoTask,
+  deleteMicrosoftTodoTask,
 } from "../microsoft-client";
 import { jsonResponse, withHttpDouble } from "@/lib/http-double";
 
@@ -322,5 +324,70 @@ describe("microsoft-client", () => {
         }
       );
     });
+  });
+});
+
+describe("mutations des taches Microsoft To Do", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env = { ...ORIGINAL_ENV };
+    setEnv();
+    mockReadFile.mockResolvedValue(
+      JSON.stringify({
+        access_token: "valid",
+        refresh_token: "refresh",
+        expiry_date: Date.now() + 3_600_000,
+      })
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.env = { ...ORIGINAL_ENV };
+  });
+
+  it("envoie un PATCH partiel, avec remise a zero des champs vides", async () => {
+    await withHttpDouble(
+      [
+        {
+          match: /\/me\/todo\/lists\/list-1\/tasks\/task-1$/,
+          response: jsonResponse({ id: "task-1", title: "Modifie", status: "completed" }),
+        },
+      ],
+      async (double) => {
+        const task = await updateMicrosoftTodoTask("list-1", "task-1", {
+          title: "Modifie",
+          dueAt: "",
+          notes: "",
+          status: "completed",
+        });
+
+        expect(task.title).toBe("Modifie");
+        const call = double.calls[0];
+        expect(call?.init.method).toBe("PATCH");
+        expect(JSON.parse(call?.init.body as string)).toEqual({
+          title: "Modifie",
+          dueDateTime: null,
+          body: null,
+          status: "completed",
+        });
+      }
+    );
+  });
+
+  it("supprime une tache", async () => {
+    await withHttpDouble(
+      [
+        {
+          match: /\/me\/todo\/lists\/list-1\/tasks\/task-1$/,
+          response: jsonResponse({}),
+        },
+      ],
+      async (double) => {
+        await deleteMicrosoftTodoTask("list-1", "task-1");
+
+        expect(double.calls[0]?.init.method).toBe("DELETE");
+      }
+    );
   });
 });

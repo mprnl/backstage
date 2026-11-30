@@ -120,3 +120,29 @@ describe("github-actions", () => {
     );
   });
 });
+
+describe("github-actions — reponse non JSON", () => {
+  beforeEach(() => {
+    process.env.GITHUB_TOKEN = "test-token";
+    process.env.GITHUB_REPO = "mprnl/backstage";
+  });
+
+  afterEach(() => {
+    delete process.env.GITHUB_TOKEN;
+    delete process.env.GITHUB_REPO;
+  });
+
+  it("rend une liste vide quand la reponse n'est pas du JSON", async () => {
+    await withHttpDouble(
+      [
+        {
+          match: /\/issues\?/,
+          response: () => new Response("", { status: 200 }),
+        },
+      ],
+      async () => {
+        await expect(listGithubIssues()).resolves.toEqual([]);
+      }
+    );
+  });
+});

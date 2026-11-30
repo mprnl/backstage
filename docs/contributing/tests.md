@@ -55,7 +55,8 @@ lib/daily-brief.ts (25/27)
   L31 markBriefSent
 ```
 
-Perimetre : `lib/`, `modules/` et `app/actions/`. Le code de sortie vaut :
+Perimetre : `lib/`, `modules/`, `packages/`, `app/api/` et `app/actions/`.
+Le code de sortie vaut :
 
 - `0` : toutes les fonctions du perimetre sont couvertes, ou mode `--warn` ;
 - `1` : au moins une fonction n'est appelee par aucun test ;
