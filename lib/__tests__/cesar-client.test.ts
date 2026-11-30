@@ -4,8 +4,10 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("next/headers", () => ({ headers: async () => new Map() }));
 
 import {
+  _extractLessonsJson,
   _extractSessionSelect,
   currentAcademicYear,
+  normalizeLesson,
   pickSession,
 } from "@/lib/cesar-client";
 
@@ -53,5 +55,101 @@ describe("_extractSessionSelect", () => {
 
   it("retourne null quand le select est absent", () => {
     expect(_extractSessionSelect("<html></html>")).toBeNull();
+  });
+});
+
+describe("normalizeLesson", () => {
+  it("normalise une seance complete", () => {
+    const course = normalizeLesson({
+      uuid: "u1",
+      schoolSubject: { name: "Mathematiques" },
+      teachers: [
+        { fullName: "Alice Dupont" },
+        { firstName: "Bob", lastName: "Martin" },
+      ],
+      rooms: [{ name: "Salle 10", building: { name: "Batiment A" } }],
+      startDate: "1000",
+      endDate: "2000",
+      lessonType: "TP",
+      cancelDesc: "Annule",
+      remote: true,
+      description: "Chapitre 2",
+      group: { name: "Groupe 1" },
+    });
+
+    expect(course).toEqual({
+      uuid: "u1",
+      subject: "Mathematiques",
+      teacher: "Alice Dupont, Bob Martin",
+      room: "Salle 10, Batiment A",
+      start: 1000,
+      end: 2000,
+      lessonType: "TP",
+      cancelled: true,
+      remote: true,
+      description: "Chapitre 2",
+      group: "Groupe 1",
+    });
+  });
+
+  it("accepte les alias de champs et les salles textuelles", () => {
+    const course = normalizeLesson({
+      uuid: "u2",
+      schoolSubject: { label: "Physique" },
+      teachers: [{ name: "Carla" }],
+      rooms: ["Salle 4", ""],
+      start: "3000",
+      endsAt: "4000",
+      lessonStatus: "Actif",
+      group: {},
+    });
+
+    expect(course).toMatchObject({
+      subject: "Physique",
+      teacher: "Carla",
+      room: "Salle 4",
+      start: 3000,
+      end: 4000,
+      cancelled: false,
+      remote: false,
+      group: "",
+    });
+  });
+
+  it("marque une seance non active comme annulee", () => {
+    const course = normalizeLesson({
+      uuid: "u3",
+      startDate: "1000",
+      endDate: "2000",
+      lessonStatus: "Annule",
+    });
+
+    expect(course?.cancelled).toBe(true);
+  });
+
+  it("refuse une seance sans bornes valides", () => {
+    expect(normalizeLesson({ uuid: "u4" })).toBeNull();
+    expect(normalizeLesson({ uuid: "u4", startDate: "2000", endDate: "1000" })).toBeNull();
+  });
+});
+
+describe("_extractLessonsJson", () => {
+  it("extrait le JSON et decode les entites HTML", () => {
+    const html =
+      '<div data-tui-calendar-event-lesson-schedules-value="[{&quot;subject&quot;:&quot;Maths &amp; info&quot;}]"></div>';
+
+    expect(_extractLessonsJson(html)).toBe('[{"subject":"Maths & info"}]');
+  });
+
+  it("refuse un HTML sans attribut", () => {
+    expect(() => _extractLessonsJson("<html></html>")).toThrow(
+      "attribut lesson-schedules absent"
+    );
+  });
+
+  it("refuse un attribut non termine", () => {
+    expect(() =>
+      _extractLessonsJson('<div data-tui-calendar-event-lesson-schedules-value="[')
+    ).toThrow("attribut lesson-schedules non termine");
   });
 });
