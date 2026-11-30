@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const config = vi.hoisted(() => ({ getConfig: vi.fn() }));
 const openai = vi.hoisted(() => {
   const create = vi.fn();
-  const ctor = vi.fn(function (this: { chat: unknown }) {
+  const ctor = vi.fn(function (
+    this: { chat: unknown },
+    _options: Record<string, unknown>
+  ) {
     this.chat = { completions: { create } };
   });
   return { create, ctor };
@@ -95,8 +98,8 @@ describe("groqJson", () => {
 
     await expect(groqJson("systeme", "question")).resolves.toBe('{"ok":1}');
 
-    expect(openai.ctor.mock.calls[0]?.[0].apiKey).toBe("cle-1");
-    expect(openai.ctor.mock.calls[1]?.[0].apiKey).toBe("cle-2");
+    expect(openai.ctor.mock.calls[0]?.[0]?.apiKey).toBe("cle-1");
+    expect(openai.ctor.mock.calls[1]?.[0]?.apiKey).toBe("cle-2");
   });
 
   it("remonte une erreur non reessayable sans changer de cle", async () => {
