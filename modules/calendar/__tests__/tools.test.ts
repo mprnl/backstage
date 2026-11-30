@@ -198,3 +198,26 @@ describe("outils calendrier", () => {
     expect(expectValidModule(calendarModule).id).toBe("calendar");
   });
 });
+
+describe("descriptions des actions calendrier", () => {
+  it("rend un libelle lisible pour chaque ecriture", () => {
+    expect(
+      createCalendarEventTool.describeAction?.({
+        title: "Concert",
+        start_time: "2026-12-01T20:00:00Z",
+        end_time: "2026-12-01T23:00:00Z",
+      } as never)
+    ).toContain("Créer l'événement « Concert »");
+
+    expect(
+      updateCalendarEventTool.describeAction?.({
+        event_id: "e1",
+        title: "Modifie",
+      } as never)
+    ).toContain("Modifier l'événement e1 → « Modifie »");
+
+    expect(deleteCalendarEventTool.describeAction?.({ event_id: "e1" } as never)).toBe(
+      "Supprimer l'événement e1"
+    );
+  });
+});

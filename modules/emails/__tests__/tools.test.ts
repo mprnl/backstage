@@ -170,3 +170,16 @@ describe("outils emails", () => {
     expect(emailsModule.capabilities).toEqual({});
   });
 });
+
+describe("description de l'envoi", () => {
+  it("rend le destinataire et un apercu du corps", () => {
+    const text = sendEmailTool.describeAction?.({
+      to: "a@b.fr",
+      subject: "Objet",
+      body: "x".repeat(200),
+    } as never);
+
+    expect(text).toContain("Envoyer un email a a@b.fr");
+    expect(text).toContain("…");
+  });
+});

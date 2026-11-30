@@ -69,3 +69,14 @@ describe("outil relance", () => {
     });
   });
 });
+
+describe("description de la relance", () => {
+  it("rend le sujet et l'echeance", () => {
+    expect(
+      scheduleFollowupTool.describeAction?.({
+        subject: "le dossier",
+        due_at: "2026-12-01T09:00:00",
+      } as never)
+    ).toBe("Programmer une relance « le dossier » pour le 2026-12-01T09:00:00");
+  });
+});

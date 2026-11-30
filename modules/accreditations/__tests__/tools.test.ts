@@ -410,3 +410,9 @@ describe("outil scan des accreditations", () => {
     expect(after.status).toBe("empty");
   });
 });
+
+describe("description du scan", () => {
+  it("annonce l'analyse des fils Gmail", () => {
+    expect(scanAccreditationsTool.describeAction?.({})).toContain("Analyser les fils Gmail");
+  });
+});
