@@ -25,6 +25,7 @@ const { scanAccreditationsTool } = await import("../tools");
 const ai = {
   json: vi.fn(),
   complete: vi.fn(),
+  jsonDelayMs: 1,
   log: () => {},
   emit: () => {},
 };
@@ -414,5 +415,19 @@ describe("outil scan des accreditations", () => {
 describe("description du scan", () => {
   it("annonce l'analyse des fils Gmail", () => {
     expect(scanAccreditationsTool.describeAction?.({})).toContain("Analyser les fils Gmail");
+  });
+});
+
+describe("lots de scan", () => {
+  it("attend entre deux lots quand l'IA le demande", async () => {
+    const threads = Array.from({ length: 11 }, (_, index) =>
+      thread(`lot-${index}`, `Accreditation ${index}`, "Concert de Muse au Zenith.")
+    );
+    mail.listThreads.mockResolvedValueOnce(threads).mockResolvedValue([]);
+    ai.json.mockResolvedValue(batch([]));
+
+    const result = await scanAccreditationsTool.run({}, ctx);
+
+    expect(result.status).toBe("ok");
   });
 });

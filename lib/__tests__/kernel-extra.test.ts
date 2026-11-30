@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -12,6 +12,8 @@ import { modulesRoot } from "@/lib/kernel/module-admin";
 import { createJobRunner } from "@/lib/kernel/job-runner";
 import { enabledConfigError, getRegistry, invalidateRegistry, registry } from "@/lib/kernel/registry";
 import { enableModule } from "@/lib/kernel/module-files";
+import { defaultIsProcessAlive } from "@/lib/kernel/module-install";
+import { readModulesState } from "@/lib/kernel/module-admin";
 import { updateModule } from "@/lib/kernel/module-lifecycle";
 
 afterEach(() => {
@@ -152,6 +154,36 @@ describe("fichiers de module", () => {
     const root = mkdtempSync(path.join(tmpdir(), "backstage-module-files-"));
     try {
       expect(() => enableModule(root, "demo")).toThrow();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("vitalite d'un processus", () => {
+  it("reconnait le processus courant et un pid libre", () => {
+    expect(defaultIsProcessAlive(process.pid)).toBe(true);
+    expect(defaultIsProcessAlive(999_999)).toBe(false);
+  });
+});
+
+describe("etat des modules", () => {
+  it("lit la composition reelle du depot", async () => {
+    const state = await readModulesState(process.cwd());
+    expect(state.modules.length).toBeGreaterThan(0);
+  });
+
+  it("signale un dossier d'installation orphelin", async () => {
+    const root = mkdtempSync(path.join(tmpdir(), "backstage-modules-state-"));
+    try {
+      mkdirSync(path.join(root, "modules", ".install-orphelin"), { recursive: true });
+      writeFileSync(path.join(root, "modules", "index.ts"), "export const modules = [];\n");
+      writeFileSync(path.join(root, "modules.config.json"), JSON.stringify({ modules: {} }));
+      writeFileSync(path.join(root, "modules.lock.json"), JSON.stringify({ modules: {} }));
+
+      const state = await readModulesState(root);
+
+      expect(state.orphanIssues.some((issue) => issue.includes(".install-orphelin"))).toBe(true);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

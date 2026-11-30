@@ -32,10 +32,15 @@ vi.mock("fs", () => ({
 // ---------------------------------------------------------------------------
 // Imports
 // ---------------------------------------------------------------------------
+import { withHttpDouble } from "@/lib/http-double";
+
 import {
   createOAuth2Client,
   loadTokens,
   isGoogleLinked,
+  hasGoogleTokens,
+  getGoogleHealth,
+  exchangeAuthorizationCode,
 } from "../google-client";
 
 // ---------------------------------------------------------------------------
@@ -337,5 +342,59 @@ describe("google-client", () => {
       const client = await getCalendarClient();
       expect(client).toBeDefined();
     });
+  });
+});
+
+describe("jetons et sante Google", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    process.env = { ...ORIGINAL_ENV };
+    process.env.GOOGLE_CLIENT_ID = "id";
+    process.env.GOOGLE_CLIENT_SECRET = "secret";
+    process.env.GOOGLE_REDIRECT_URI = "http://localhost/callback";
+  });
+
+  afterEach(() => {
+    process.env = { ...ORIGINAL_ENV };
+  });
+
+  it("detecte la presence d'un jeton meme sans refresh", async () => {
+    mockReadFile.mockResolvedValue(JSON.stringify({ access_token: "abc" }));
+    await expect(hasGoogleTokens("gmail")).resolves.toBe(true);
+
+    mockReadFile.mockRejectedValue(new Error("absent"));
+    await expect(hasGoogleTokens("gmail")).resolves.toBe(false);
+  });
+
+  it("derive la sante du compte depuis les jetons et la casse", async () => {
+    mockReadFile.mockImplementation(async (file: string) => {
+      if (String(file).includes(".google-health")) {
+        return JSON.stringify({ gmail: { brokenSinceMs: Date.now() } });
+      }
+      return JSON.stringify({
+        access_token: "abc",
+        refresh_token: "refresh",
+        _obtainedAt: Date.now(),
+      });
+    });
+
+    const health = await getGoogleHealth("gmail");
+    expect(health).toMatchObject({ linked: true, broken: true });
+  });
+
+  it("refuse un echange dont le corps n'est pas JSON", async () => {
+    await withHttpDouble(
+      [
+        {
+          match: "https://oauth2.googleapis.com/token",
+          response: () => new Response("<html>refus</html>", { status: 400 }),
+        },
+      ],
+      async () => {
+        await expect(
+          exchangeAuthorizationCode("code", "http://localhost/callback")
+        ).rejects.toThrow("Échange du code Google refusé : HTTP 400");
+      }
+    );
   });
 });
