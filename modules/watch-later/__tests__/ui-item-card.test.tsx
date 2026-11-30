@@ -98,11 +98,10 @@ describe("ItemCard", () => {
 
   it("bloque le glissement natif des liens", () => {
     const { container } = renderCard();
-    const link = container.querySelector("a") as HTMLElement;
-    const event = new Event("dragstart", { bubbles: true, cancelable: true });
-
-    link.dispatchEvent(event);
-
-    expect(event.defaultPrevented).toBe(true);
+    for (const link of container.querySelectorAll("a")) {
+      const event = new Event("dragstart", { bubbles: true, cancelable: true });
+      link.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    }
   });
 });

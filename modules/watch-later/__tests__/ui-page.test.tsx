@@ -205,6 +205,7 @@ describe("WatchLaterPage", () => {
       dataTransfer: { dropEffect: "none" },
     } as never);
     fireEvent.drop(articles[1] as HTMLElement);
+    fireEvent.dragEnd(articles[1] as HTMLElement);
 
     await waitFor(() =>
       expect(calls.find((c) => c.name === "reorder")?.input).toEqual({
