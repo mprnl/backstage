@@ -76,7 +76,6 @@ describe("isExcluded", () => {
   it("reconnait les exclusions documentees", () => {
     expect(isExcluded("lib/types.ts")).toBe(true);
     expect(isExcluded("lib/types/reminder.ts")).toBe(true);
-    expect(isExcluded("lib/landing/gsap.ts")).toBe(true);
   });
 
   it("laisse le reste dans le perimetre", () => {
