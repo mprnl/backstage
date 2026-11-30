@@ -88,17 +88,23 @@ export default function RemindersPage() {
 
   const handleCreate = (input: { title: string; notes?: string; dueAt: string; recurrence?: ReminderRecurrence }) => {
     startTransition(async () => {
-      const r = await createReminder(input);
-      setReminders((prev) => [...(prev ?? []), r].sort((a, b) => +new Date(a.dueAt) - +new Date(b.dueAt)));
-      setShowAdd(false);
-      toast.show({ message: "Rappel créé", tone: "success", duration: 2200 });
+      try {
+        const r = await createReminder(input);
+        setReminders((prev) => [...(prev ?? []), r].sort((a, b) => +new Date(a.dueAt) - +new Date(b.dueAt)));
+        setShowAdd(false);
+        toast.show({ message: "Rappel créé", tone: "success", duration: 2200 });
+      } catch (err) {
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
+      }
     });
   };
 
   const handleToggle = (r: Reminder) => {
     const next: ReminderStatus = r.status === "done" ? "pending" : "done";
     setReminders((prev) => (prev ?? []).map((x) => (x.id === r.id ? { ...x, status: next } : x)));
-    void markReminderStatus(r.id, next);
+    void markReminderStatus(r.id, next).catch((err) => {
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
+    });
     if (next === "done") {
       toast.show({ message: "Rappel terminé", tone: "success", duration: 1800 });
     }
@@ -123,23 +129,31 @@ export default function RemindersPage() {
             );
             toast.dismiss(toastId);
             toast.show({ message: "Rappel restauré", tone: "success", duration: 2000 });
+          }).catch((err) => {
+            toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
           });
         },
       },
     });
-    void removeReminder(id);
+    void removeReminder(id).catch((err) => {
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
+    });
   };
 
   const handleEdit = (id: string, input: { title: string; notes?: string; dueAt: string; recurrence?: ReminderRecurrence }) => {
     startTransition(async () => {
-      const updated = await editReminder(id, input);
-      if (updated) {
-        setReminders((prev) =>
-          (prev ?? []).map((x) => (x.id === id ? updated : x)).sort((a, b) => +new Date(a.dueAt) - +new Date(b.dueAt))
-        );
-        toast.show({ message: "Rappel mis à jour", tone: "success", duration: 2000 });
+      try {
+        const updated = await editReminder(id, input);
+        if (updated) {
+          setReminders((prev) =>
+            (prev ?? []).map((x) => (x.id === id ? updated : x)).sort((a, b) => +new Date(a.dueAt) - +new Date(b.dueAt))
+          );
+          toast.show({ message: "Rappel mis à jour", tone: "success", duration: 2000 });
+        }
+        setEditing(null);
+      } catch (err) {
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "danger" });
       }
-      setEditing(null);
     });
   };
 
