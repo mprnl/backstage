@@ -84,29 +84,37 @@ export default function BrainPage() {
 
   const handleSaveEdit = (id: string, content: string, category: MemoryCategory) => {
     startTransition(async () => {
-      const updated = await editMemoryFact(id, { content, category });
-      if (updated && data) {
-        setData({
-          ...data,
-          facts: data.facts.map((f) => (f.id === id ? updated : f)),
-        });
-        toast.show({ message: "Fait mis à jour", tone: "success", duration: 2200 });
+      try {
+        const updated = await editMemoryFact(id, { content, category });
+        if (updated && data) {
+          setData({
+            ...data,
+            facts: data.facts.map((f) => (f.id === id ? updated : f)),
+          });
+          toast.show({ message: "Fait mis à jour", tone: "success", duration: 2200 });
+        }
+        setEditing(null);
+      } catch (err) {
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
       }
-      setEditing(null);
     });
   };
 
   const handleAdd = (content: string, category: MemoryCategory) => {
     startTransition(async () => {
-      await rememberFact(content, category, { source: "manual" });
-      // `rememberFact` appelle `revalidatePath` : l'état local peut être écrasé
-      // par le rafraîchissement RSC avant d'être mis à jour. On relit donc la
-      // source de vérité — sinon le fait est écrit mais invisible jusqu'au
-      // prochain chargement.
-      const fresh = await loadBrain();
-      setData(fresh);
-      toast.show({ message: "Fait mémorisé", tone: "success", duration: 2200 });
-      setShowAdd(false);
+      try {
+        await rememberFact(content, category, { source: "manual" });
+        // `rememberFact` appelle `revalidatePath` : l'état local peut être écrasé
+        // par le rafraîchissement RSC avant d'être mis à jour. On relit donc la
+        // source de vérité — sinon le fait est écrit mais invisible jusqu'au
+        // prochain chargement.
+        const fresh = await loadBrain();
+        setData(fresh);
+        toast.show({ message: "Fait mémorisé", tone: "success", duration: 2200 });
+        setShowAdd(false);
+      } catch (err) {
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+      }
     });
   };
 

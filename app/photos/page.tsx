@@ -63,7 +63,9 @@ export default function PhotoShootsPage() {
         const shoot = await createPhotoShoot({ title, date, client, notes });
         setData((prev) => prev ? { shoots: [...prev.shoots, shoot] } : { shoots: [shoot] });
         setShowAdd(false);
-      } catch {}
+      } catch (err) {
+        toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
+      }
     });
   };
 
@@ -72,9 +74,14 @@ export default function PhotoShootsPage() {
     setData((prev) => prev ? {
       shoots: prev.shoots.map((s) => s.id === id ? { ...s, status: newStatus, updatedAt: new Date().toISOString() } : s),
     } : prev);
-    const result = await editPhotoShoot(id, { status: newStatus });
-    if (!result) {
+    try {
+      const result = await editPhotoShoot(id, { status: newStatus });
+      if (!result) {
+        if (old) setData((prev) => prev ? { shoots: prev.shoots.map((s) => s.id === id ? old : s) } : prev);
+      }
+    } catch (err) {
       if (old) setData((prev) => prev ? { shoots: prev.shoots.map((s) => s.id === id ? old : s) } : prev);
+      toast.show({ message: err instanceof Error ? err.message : "Une erreur est survenue.", tone: "error" });
     }
   };
 
