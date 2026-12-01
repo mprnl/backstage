@@ -35,7 +35,11 @@ jobs:
       - name: Scan des commits concernes
         run: |
           set -euo pipefail
-          args=(detect --source=/repo --redact --verbose --no-banner)
+          # .gitleaksignore (racine du depot) ignore des empreintes exactes,
+          # jamais une regle ni un chemin. On le passe explicitement pour ne
+          # pas dependre du repertoire courant dans le conteneur.
+          args=(detect --source=/repo --redact --verbose --no-banner
+                --gitleaks-ignore-path=/repo/.gitleaksignore)
 
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             args+=(--log-opts="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}")
