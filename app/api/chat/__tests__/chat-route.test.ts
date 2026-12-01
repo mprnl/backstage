@@ -12,9 +12,13 @@ vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: mockCheckRateLimit }));
 const mockGetModel = vi.fn();
 vi.mock("@/lib/app-config", () => ({ getModel: mockGetModel }));
 
+// Ecritures reellement atteintes par POST /api/chat : enrichissement des liens
+// (turn-context.ts) et persistance du tour (generation.ts). Un mock incomplet
+// faisait echouer `appendAssistantTurn` en silence, avale par persistTurn.
 const mockStorage = {
   fetchPageMeta: vi.fn(),
   autoSummarize: vi.fn(),
+  appendAssistantTurn: vi.fn(),
 };
 vi.mock("@/lib/storage", () => mockStorage);
 
@@ -167,6 +171,24 @@ describe("POST /api/chat", () => {
       expect.anything(),
       expect.anything(),
       "personalbrain"
+    );
+  });
+
+  it("ecrit le tour dans l'historique avec le contenu de la reponse", async () => {
+    // La persistance est tolerante aux erreurs : sans cette assertion, un
+    // `appendAssistantTurn` absent du graphe mocke passerait inapercu.
+    const res = await POST(
+      makeRequest({ messages: [{ role: "user", content: "Bonjour" }], sessionId: "conv-7" })
+    );
+    await res.text();
+
+    expect(mockStorage.appendAssistantTurn).toHaveBeenCalledTimes(1);
+    expect(mockStorage.appendAssistantTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "conv-7",
+        userContent: "Bonjour",
+        assistantContent: "Salut !",
+      })
     );
   });
 
