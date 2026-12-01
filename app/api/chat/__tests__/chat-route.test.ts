@@ -12,9 +12,13 @@ vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: mockCheckRateLimit }));
 const mockGetModel = vi.fn();
 vi.mock("@/lib/app-config", () => ({ getModel: mockGetModel }));
 
+// Ecritures reellement atteintes par POST /api/chat : enrichissement des liens
+// (turn-context.ts) et persistance du tour (generation.ts). Un mock incomplet
+// faisait echouer `appendAssistantTurn` en silence, avale par persistTurn.
 const mockStorage = {
   fetchPageMeta: vi.fn(),
   autoSummarize: vi.fn(),
+  appendAssistantTurn: vi.fn(),
 };
 vi.mock("@/lib/storage", () => mockStorage);
 
