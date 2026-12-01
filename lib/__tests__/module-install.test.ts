@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   addToComposition,
+  isInComposition,
   removeFromComposition,
   assertModuleManifest,
   doctorModules,
@@ -113,6 +114,12 @@ describe("racine de composition", () => {
     expect(next).not.toContain("demo");
     // Le format reste multi-lignes (pas d'aplatissage).
     expect(next).toContain("[\n  a,\n  b,\n];");
+  });
+
+  it("detecte un module present ou absent de la racine", () => {
+    const source = 'import demo from "./demo/module";\n';
+    expect(isInComposition(source, "demo")).toBe(true);
+    expect(isInComposition(source, "demos")).toBe(false);
   });
 });
 

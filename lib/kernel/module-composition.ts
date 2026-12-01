@@ -41,6 +41,12 @@ export function addToComposition(source: string, id: string): string {
   });
 }
 
+/** Indique si la racine importe deja le module. */
+export function isInComposition(source: string, id: string): boolean {
+  const specifier = `"./${id}/module"`;
+  return new RegExp(`from ${escapeRegExp(specifier)};`).test(source);
+}
+
 /** Retire l'import et l'entree du module : symetrique de `addToComposition`. */
 export function removeFromComposition(source: string, id: string): string {
   const specifier = `"./${id}/module"`;
