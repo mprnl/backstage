@@ -1,0 +1,22 @@
+# Empreintes de secrets tolerees, au cas par cas.
+#
+# gitleaks signale ici une cle client Firebase (projet backstage-97555)
+# presente dans android/app/google-services.json, un fichier committe par
+# erreur puis retire de l'arbre (commits 8c740bd puis 372469c) et exclu par
+# android/.gitignore. Le secret reste dans l'historique, donc chaque scan
+# complet le retrouve et fait echouer la tache Secrets.
+#
+# Une cle client Firebase est embarquee dans l'APK par nature, donc lisible
+# publiquement : la revoquer casserait les notifications de l'application.
+# Cette liste ne desactive aucune regle et ne couvre aucun chemin large :
+# elle ignore uniquement ces empreintes exactes (commit, fichier, regle,
+# ligne). Tout autre secret trouve reste bloquant.
+#
+# gitleaks v8.30.1 n'expose pas de cle allowlist.fingerprints dans sa
+# configuration TOML : .gitleaksignore est le seul mecanisme qui cible une
+# empreinte exacte, et il est lu automatiquement a la racine de --source.
+#
+# 5c403d2 (2026-07-12) : ajout du fichier.
+5c403d24a5931339153133e749642c7f3dbd0a67:android/app/google-services.json:gcp-api-key:18
+# 8c740bd : retrait du fichier de l'arbre (gitleaks signale aussi le retrait).
+8c740bdfd5b0e2407c1e2c45bb1234c826cb06e6:android/app/google-services.json:gcp-api-key:18
