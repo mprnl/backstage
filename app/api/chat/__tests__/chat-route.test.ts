@@ -174,6 +174,24 @@ describe("POST /api/chat", () => {
     );
   });
 
+  it("ecrit le tour dans l'historique avec le contenu de la reponse", async () => {
+    // La persistance est tolerante aux erreurs : sans cette assertion, un
+    // `appendAssistantTurn` absent du graphe mocke passerait inapercu.
+    const res = await POST(
+      makeRequest({ messages: [{ role: "user", content: "Bonjour" }], sessionId: "conv-7" })
+    );
+    await res.text();
+
+    expect(mockStorage.appendAssistantTurn).toHaveBeenCalledTimes(1);
+    expect(mockStorage.appendAssistantTurn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        sessionId: "conv-7",
+        userContent: "Bonjour",
+        assistantContent: "Salut !",
+      })
+    );
+  });
+
   it("injecte l'etat des actions deja executees dans le prompt systeme", async () => {
     const res = await POST(
       makeRequest({
