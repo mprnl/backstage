@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 import { KERNEL_API } from "@backstage/module-kit";
 
-import { addToComposition, removeFromComposition } from "./module-composition";
+import { addToComposition, isInComposition, removeFromComposition } from "./module-composition";
 import {
   assertModuleId,
   configPath,
@@ -123,18 +123,25 @@ export interface RemoveResult {
 
 /**
  * Retire un module : dossier mis de cote, config, composition, puis lock en
- * dernier. Un dossier deja absent ne fait pas echouer le retrait.
+ * dernier. Un module local n'a pas d'entree de lock : le retrait ne se plaint
+ * que si aucune trace du module n'existe plus.
  */
 export function removeModule(root: string, id: string): RemoveResult {
   assertModuleId(id);
   const lock = readLock(root);
-  if (!lock.modules[id]) {
-    throw new Error(`Module "${id}" inconnu du lock : rien a retirer.`);
-  }
-
   const modulesDir = join(root, "modules");
   const composition = readComposition(modulesDir);
   const config = readConfig(root);
+  const destination = moduleDirectory(root, id);
+
+  const hadDirectory = existsSync(destination);
+  const hadLockEntry = lock.modules[id] !== undefined;
+  const hadConfigEntry = config.modules?.[id] !== undefined;
+  const hadCompositionEntry = isInComposition(composition.source, id);
+
+  if (!hadDirectory && !hadLockEntry && !hadConfigEntry && !hadCompositionEntry) {
+    throw new Error(`Module "${id}" inconnu : rien a retirer.`);
+  }
 
   const remainingModules: Record<string, ModuleLockEntry> = {};
   for (const [key, value] of Object.entries(lock.modules)) {
@@ -145,12 +152,12 @@ export function removeModule(root: string, id: string): RemoveResult {
     if (key !== id) remainingConfig[key] = value;
   }
 
-  const destination = moduleDirectory(root, id);
   const backupDir = temporaryPath(modulesDir, "remove");
-  const hadDirectory = existsSync(destination);
   if (hadDirectory) renameSync(destination, backupDir);
 
-  const snapshots = snapshotFiles([configPath(root), composition.path, lockPath(root)]);
+  const touched = [configPath(root), composition.path];
+  if (hadLockEntry) touched.push(lockPath(root));
+  const snapshots = snapshotFiles(touched);
   try {
     writeFileSync(
       configPath(root),
@@ -158,7 +165,7 @@ export function removeModule(root: string, id: string): RemoveResult {
       "utf8"
     );
     writeFileSync(composition.path, removeFromComposition(composition.source, id), "utf8");
-    writeLock(root, { modules: remainingModules });
+    if (hadLockEntry) writeLock(root, { modules: remainingModules });
   } catch (error) {
     restoreFiles(snapshots);
     if (hadDirectory) renameSync(backupDir, destination);
