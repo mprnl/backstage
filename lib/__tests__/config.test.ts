@@ -199,6 +199,7 @@ describe("coherence avec .env.example", () => {
       "DEV_AUTH_BYPASS",
       "GOOGLE_TESTING_EXPIRY",
       "PORT",
+      "GITHUB_APP_PRIVATE_KEY_PATH",
     ]);
     const undocumented = [...schema].filter(
       (key) => !withDefault.has(key) && !documented.has(key)

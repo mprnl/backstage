@@ -40,6 +40,7 @@ Variables minimales :
 | `SETUP_TOKEN` | token one-time du premier passkey |
 | `CRON_SECRET`, `CRON_BASE_URL` | protection et URL des routes `/api/cron/*` |
 | `GITHUB_TOKEN`, `GITHUB_REPO` | issues GitHub creees par l'agent (jeton fine-grained, `Issues: write`) |
+| `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID`, `GITHUB_APP_PRIVATE_KEY_PATH` | variante GitHub App, sans renouvellement annuel : la cle privee vit dans `data/github-app.pem` |
 
 Les lignes OAuth (Google, Microsoft) doivent pointer vers le **domaine de
 production** : `https://VOTRE-DOMAINE/api/auth/google/callback`.

@@ -96,6 +96,12 @@ const configSchema = z.object({
   CESAR_BASE: withDefault("https://cesar.emineo-education.fr"),
   GITHUB_TOKEN: optional,
   GITHUB_REPO: optional,
+  // GitHub App : remplace GITHUB_TOKEN quand il est absent. Le jeton
+  // d'installation est fabrique a la demande (voir lib/github-app.ts), donc
+  // aucun renouvellement annuel.
+  GITHUB_APP_ID: optional,
+  GITHUB_APP_INSTALLATION_ID: optional,
+  GITHUB_APP_PRIVATE_KEY_PATH: withDefault("data/github-app.pem"),
   ANDROID_CERT_SHA256: optional,
 
   // ---- Notifications push ---------------------------------------------

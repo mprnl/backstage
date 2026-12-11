@@ -946,7 +946,7 @@ Update).
 | Web search               | `lib/web.ts` — Brave + fallback DuckDuckGo, garde SSRF           | —                                                |
 | Emploi du temps CESAR    | `lib/cesar-client.ts` (fetch pur, aucun navigateur)              | `CESAR_USERNAME` / `CESAR_PASSWORD`              |
 | Météo                    | OpenWeatherMap (`lib/weather.ts`)                                | —                                                |
-| GitHub (issues)          | `lib/github-actions.ts` — REST API, fetch pur                    | `GITHUB_TOKEN` + `GITHUB_REPO`                   |
+| GitHub (issues)          | `lib/github-actions.ts` — REST API, fetch pur                    | `GITHUB_TOKEN` ou `GITHUB_APP_*` + `GITHUB_REPO` |
 | Push                     | `lib/send-push.ts`, `lib/push-subscriptions.ts`                  | VAPID                                            |
 
 ⚠️ **Sync bidirectionnelle Microsoft** : `loadReminders()` appelle
