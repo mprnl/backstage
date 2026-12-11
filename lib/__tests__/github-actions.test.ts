@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { generateKeyPairSync } from "node:crypto";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 import { jsonResponse, withHttpDouble } from "@/lib/http-double";
 
 const { createGithubIssue, listGithubIssues, isGithubConfigured, getGithubRepo } = await import(
   "@/lib/github-actions"
 );
+const { resetGithubInstallationToken } = await import("@/lib/github-app");
 
 const REPO_URL = "https://api.github.com/repos/mprnl/backstage";
 
@@ -116,6 +121,63 @@ describe("github-actions", () => {
 
         expect(issues.map((i) => i.number)).toEqual([7]);
         expect(double.calls[0]?.url).toContain("per_page=5");
+      }
+    );
+  });
+});
+
+describe("github-actions — jeton de la GitHub App", () => {
+  let keyDir = "";
+  let keyPath = "";
+
+  beforeEach(() => {
+    delete process.env.GITHUB_TOKEN;
+    process.env.GITHUB_REPO = "mprnl/backstage";
+    keyDir = mkdtempSync(path.join(tmpdir(), "gh-app-actions-"));
+    const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    keyPath = path.join(keyDir, "app.pem");
+    writeFileSync(keyPath, privateKey.export({ type: "pkcs8", format: "pem" }).toString());
+    process.env.GITHUB_APP_ID = "123456";
+    process.env.GITHUB_APP_INSTALLATION_ID = "4242";
+    process.env.GITHUB_APP_PRIVATE_KEY_PATH = keyPath;
+    resetGithubInstallationToken();
+  });
+
+  afterEach(() => {
+    delete process.env.GITHUB_REPO;
+    delete process.env.GITHUB_APP_ID;
+    delete process.env.GITHUB_APP_INSTALLATION_ID;
+    delete process.env.GITHUB_APP_PRIVATE_KEY_PATH;
+    resetGithubInstallationToken();
+    rmSync(keyDir, { recursive: true, force: true });
+  });
+
+  it("signale la configuration quand seule l'App est renseignee", () => {
+    expect(isGithubConfigured()).toBe(true);
+  });
+
+  it("cree une issue avec le jeton d'installation quand GITHUB_TOKEN est vide", async () => {
+    await withHttpDouble(
+      [
+        {
+          match: "https://api.github.com/app/installations/4242/access_tokens",
+          response: jsonResponse({
+            token: "ghs_from_app",
+            expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+          }),
+        },
+        {
+          match: `${REPO_URL}/issues`,
+          response: jsonResponse({ number: 7, html_url: "u7", title: "T", state: "open" }, { status: 201 }),
+        },
+      ],
+      async (double) => {
+        const issue = await createGithubIssue({ title: "T", body: "B" });
+        expect(issue.number).toBe(7);
+        const issueCall = double.calls.find((call) => call.url === `${REPO_URL}/issues`);
+        expect((issueCall?.init.headers as Record<string, string>).Authorization).toBe(
+          "Bearer ghs_from_app"
+        );
       }
     );
   });

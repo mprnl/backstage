@@ -3,6 +3,7 @@
 // externe, sinon un contenu injecté (email, page web) pourrait la détourner.
 const API_BASE = "https://api.github.com";
 import { getConfig } from "@/lib/config";
+import { getGithubInstallationToken, isGithubAppConfigured } from "@/lib/github-app";
 import { request as httpRequest } from "@/lib/http";
 const TIMEOUT_MS = 15_000;
 
@@ -19,27 +20,47 @@ export interface GithubIssue {
   labels: string[];
 }
 
-interface GithubConfig {
-  token: string;
-  repo: string;
-}
-
-function readConfig(): GithubConfig {
-  const token = getConfig().GITHUB_TOKEN;
+/**
+ * Depot cible, valide. Le jeton n'est pas lu ici : il peut venir de
+ * `GITHUB_TOKEN` ou etre fabrique par la GitHub App (voir `resolveToken`).
+ */
+function readRepo(): string {
   const repo = getConfig().GITHUB_REPO;
-  if (!token || !repo) {
+  if (!repo) {
     throw new Error(
-      "GitHub non configure : definis GITHUB_TOKEN et GITHUB_REPO (owner/nom) dans .env.local."
+      "GitHub non configure : definis GITHUB_REPO (owner/nom) dans .env.local."
     );
   }
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) {
     throw new Error("GITHUB_REPO invalide : format attendu owner/nom.");
   }
-  return { token, repo };
+  return repo;
+}
+
+/**
+ * Jeton a envoyer : un jeton personnel explicite (`GITHUB_TOKEN`) prime, sinon
+ * un jeton d'installation de la GitHub App. Un jeton personnel fin-grained
+ * expire au bout de 366 jours, l'App non : c'est la voie recommandee.
+ */
+async function resolveToken(): Promise<string> {
+  const config = getConfig();
+  if (config.GITHUB_TOKEN) return config.GITHUB_TOKEN;
+  if (!isGithubAppConfigured()) {
+    throw new Error(
+      "GitHub non configure : definis GITHUB_TOKEN, ou GITHUB_APP_ID et GITHUB_APP_INSTALLATION_ID dans .env.local."
+    );
+  }
+  return getGithubInstallationToken();
 }
 
 export function isGithubConfigured(): boolean {
-  return Boolean(getConfig().GITHUB_TOKEN && getConfig().GITHUB_REPO);
+  const config = getConfig();
+  const repo = config.GITHUB_REPO;
+  return Boolean(
+    repo &&
+      /^[\w.-]+\/[\w.-]+$/.test(repo) &&
+      (config.GITHUB_TOKEN || isGithubAppConfigured())
+  );
 }
 
 export function getGithubRepo(): string | null {
@@ -67,7 +88,8 @@ function toIssue(raw: ApiIssue): GithubIssue {
 }
 
 async function githubRequest(path: string, init: RequestInit = {}): Promise<unknown> {
-  const { token, repo } = readConfig();
+  const repo = readRepo();
+  const token = await resolveToken();
   let response: Response;
   try {
     response = await httpRequest(`${API_BASE}/repos/${repo}${path}`, {
@@ -119,7 +141,7 @@ export async function createGithubIssue(input: {
   if (!title) throw new Error("Titre de l'issue requis.");
   const body = input.body?.trim();
   if (!body) throw new Error("Corps de l'issue requis.");
-  readConfig();
+  readRepo();
 
   const labels = normalizeLabels(input.labels);
   const payload: Record<string, unknown> = { title, body };
@@ -137,7 +159,7 @@ export async function createGithubIssue(input: {
 export async function listGithubIssues(
   options: { state?: "open" | "closed" | "all" | undefined; limit?: number | undefined } = {}
 ): Promise<GithubIssue[]> {
-  readConfig();
+  readRepo();
   const state = options.state ?? "open";
   const limit = Math.min(Math.max(options.limit ?? 10, 1), 30);
   const query = new URLSearchParams({
