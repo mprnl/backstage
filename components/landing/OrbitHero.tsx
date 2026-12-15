@@ -71,9 +71,13 @@ export function OrbitHero({ t }: { t: LandingContent }) {
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      el.style.setProperty("--oh-s", String(entry.contentRect.width / 1440));
-    });
+    // Echelle immediate avant le premier rendu, puis suivi du redimensionnement.
+    const applyScale = (width: number) => {
+      el.style.setProperty("--oh-s", String(width / 1440));
+    };
+    applyScale(el.getBoundingClientRect().width);
+    el.classList.add("oh-ready");
+    const ro = new ResizeObserver(([entry]) => applyScale(entry.contentRect.width));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

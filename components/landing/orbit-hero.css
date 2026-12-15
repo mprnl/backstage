@@ -175,6 +175,9 @@ html[data-theme="dark"] .oh .mark img{filter:drop-shadow(0 18px 26px rgba(0,0,0,
 .oh.still *,.oh.still *::before{animation:none!important}
 .oh.still .lines .pulse{display:none}
 
+.oh:not(.oh-ready) .oh-stage{visibility:hidden}
+.oh:not(.oh-ready) .oh-stage *{animation-play-state:paused!important}
+
 @media (max-width: 899px){
   .oh{height:auto;overflow:visible;background:transparent}
   .oh .oh-stage{display:none}
