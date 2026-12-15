@@ -34,6 +34,8 @@ export type {
   LandingPhoto,
   LandingBeat,
   LandingContent,
+  OrbitModule,
+  OrbitModuleIcon,
 } from "./landing/content/types";
 
 export { FR_CONTENT } from "./landing/content/fr";

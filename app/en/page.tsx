@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "../landing.css";
+import "../../components/landing/orbit-hero.css";
 import { EN_CONTENT } from "@/app/landing-content.en";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { SITE_URL } from "@/lib/site-url";

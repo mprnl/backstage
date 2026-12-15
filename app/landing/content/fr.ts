@@ -33,11 +33,13 @@ export const FR_CONTENT: LandingContent = {
   nav: [...NAV_LINKS],
   hero: {
     title: HERO.title,
+    titleLines: HERO.titleLines,
     description: HERO.description,
     primaryCta: HERO.primaryCta,
     secondaryCta: HERO.secondaryCta,
     loginCta: HERO.loginCta,
     note: HERO.note,
+    orbit: HERO.orbit,
   },
   context: { ...CONTEXT, sourcesCount: "4 sources" },
   modules: MODULES,
