@@ -4,12 +4,38 @@
 
 export const HERO = {
   title: "Your context, in one place.",
+  titleLines: ["Your context,", "in one place."],
   description:
     "Backstage brings your email, notes, calendar, photos and an AI that remembers them together. A private space, installed at home.",
   primaryCta: "Try the demo",
   secondaryCta: "View the code",
   loginCta: "Sign in",
   note: "Public demo with fictional data · Public accounts in preparation",
+  orbit: {
+    badge: "YOUR CONTEXT · ONE PLACE ·",
+    cardLeftTitle: "Everything answers.",
+    cardLeftBody: "Mail, calendar and memory\njoined in one answer.",
+    cardRightTitle: "At home.",
+    cardRightBody: "Local files, passkey,\nno third-party account.",
+    cornerLeft: "Mail, calendar, memory.\nOne space.",
+    cornerRight: "Local data.\nAt home.",
+    modules: [
+      { label: "Mail", sub: "Gmail summarized", icon: "mail", tone: "g" },
+      { label: "Accreditations", sub: "Tracking and J+7 follow-up", icon: "accreditation", tone: "p" },
+      { label: "Calendar", sub: "Classes and appointments", icon: "calendar", tone: "b" },
+      { label: "Shoots", sub: "From shoot to delivery", icon: "camera", tone: "k" },
+      { label: "Concerts", sub: "Recce and prep", icon: "music", tone: "o" },
+      { label: "Memory", sub: "Editable facts", icon: "memory", tone: "t" },
+      { label: "Code", sub: "One problem a day", icon: "code", tone: "g" },
+      { label: "Reminders", sub: "Dated follow-ups", icon: "reminder", tone: "b" },
+      { label: "Weather", sub: "Before heading out", icon: "weather", tone: "o" },
+      { label: "GitHub", sub: "Issues tracked", icon: "github", tone: "p" },
+      { label: "Watch later", sub: "Save for later", icon: "watch", tone: "k" },
+      { label: "Daily brief", sub: "Every morning", icon: "brief", tone: "t" },
+      { label: "Schedule", sub: "CESAR read-only", icon: "schedule", tone: "b" },
+      { label: "Web", sub: "Search and pages", icon: "web", tone: "g" },
+    ],
+  },
 } as const;
 
 export const CONTEXT = {

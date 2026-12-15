@@ -34,6 +34,29 @@ export type LandingBeat = {
   };
 };
 
+export type OrbitModuleIcon =
+  | "mail"
+  | "calendar"
+  | "accreditation"
+  | "music"
+  | "camera"
+  | "memory"
+  | "code"
+  | "reminder"
+  | "weather"
+  | "github"
+  | "watch"
+  | "brief"
+  | "schedule"
+  | "web";
+
+export type OrbitModule = {
+  label: string;
+  sub: string;
+  icon: OrbitModuleIcon;
+  tone: "g" | "p" | "o" | "b" | "k" | "t";
+};
+
 export type LandingContent = {
   locale: "fr" | "en";
   switchHref: string;
@@ -45,11 +68,22 @@ export type LandingContent = {
   nav: readonly LandingLink[];
   hero: {
     title: string;
+    titleLines: readonly [string, string];
     description: string;
     primaryCta: string;
     secondaryCta: string;
     loginCta: string;
     note: string;
+    orbit: {
+      badge: string;
+      cardLeftTitle: string;
+      cardLeftBody: string;
+      cardRightTitle: string;
+      cardRightBody: string;
+      cornerLeft: string;
+      cornerRight: string;
+      modules: readonly OrbitModule[];
+    };
   };
   context: {
     label: string;
