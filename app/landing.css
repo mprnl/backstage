@@ -1200,3 +1200,15 @@ html[data-reveal="on"] [data-reveal]:not([data-in="true"]) {
   scroll-margin-top: 24px;
 }
 }
+
+.hero__meta-wrap {
+  margin-top: auto;
+  padding-top: 20px;
+}
+.hero__meta--end {
+  justify-content: center;
+  margin-top: 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}

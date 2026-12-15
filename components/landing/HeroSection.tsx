@@ -2,8 +2,8 @@ import type { LandingContent } from "@/app/landing-content";
 import { OrbitHero } from "./OrbitHero";
 
 /**
- * Premier écran : l'orbite des modules autour du logo, puis l'index
- * des six domaines. Aucune capture d'écran.
+ * Premier écran : l'orbite des modules autour du logo, puis la ligne
+ * de faits (licence, données locales, passkey, connexion) en bas.
  */
 export function HeroSection({ t }: { t: LandingContent }) {
   return (
@@ -12,15 +12,13 @@ export function HeroSection({ t }: { t: LandingContent }) {
         <OrbitHero t={t} />
       </div>
 
-      <div className="wrap">
-        <div className="index">
-          {t.modules.items.map((item) => (
-            <div key={item.name} className="idx">
-              <span className="idx__name">{item.name}</span>
-              <span className="idx__note">{item.short}</span>
-            </div>
-          ))}
-        </div>
+      <div className="wrap hero__meta-wrap">
+        <p className="hero__meta hero__meta--end">
+          <span>MIT</span>
+          <span>{t.ui.localData}</span>
+          <span>Passkey</span>
+          <a href="/login">{t.hero.loginCta}</a>
+        </p>
       </div>
     </section>
   );

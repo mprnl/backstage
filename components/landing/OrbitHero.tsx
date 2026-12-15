@@ -113,7 +113,7 @@ export function OrbitHero({ t }: { t: LandingContent }) {
 
   return (
     <section id="hero" ref={root} className="oh">
-      <div className="oh-stage" aria-hidden="true">
+      <div className="oh-stage">
         <h1 className="abs h1">
           <span className="l1">{hero.titleLines[0]}</span>
           <span className="l2">{hero.titleLines[1]}</span>
@@ -126,14 +126,7 @@ export function OrbitHero({ t }: { t: LandingContent }) {
         <a className="abs oh-btn watch" href={t.githubUrl} target="_blank" rel="noopener noreferrer">
           {hero.secondaryCta}
         </a>
-        <p className="abs meta">
-          <span>MIT</span>
-          <span>{t.ui.localData}</span>
-          <span>Passkey</span>
-          <a href="/login">{hero.loginCta}</a>
-        </p>
-
-        <svg className="abs lines" viewBox="0 0 1440 981">
+        <svg className="abs lines" viewBox="0 0 1440 920">
           <path className="base" style={{ "--len": "240" } as CSSProperties} d="M219 446C219 520 262 598 420 612" />
           <path className="base" style={{ "--len": "230" } as CSSProperties} d="M1216 548C1214 604 1176 646 1016 662" />
           <path className="pulse" d="M219 446C219 520 262 598 420 612" />
@@ -228,14 +221,8 @@ export function OrbitHero({ t }: { t: LandingContent }) {
             {hero.secondaryCta}
           </a>
         </div>
-        <p className="m-meta">
-          <span>MIT</span>
-          <span>{t.ui.localData}</span>
-          <span>Passkey</span>
-          <a href="/login">{hero.loginCta}</a>
-        </p>
         <div className="m-grid">
-          {orbit.modules.map((mod) => {
+          {orbit.modules.slice(0, 6).map((mod) => {
             const Icon = ICONS[mod.icon];
             return (
               <div key={mod.label} className="m-item">
@@ -250,6 +237,9 @@ export function OrbitHero({ t }: { t: LandingContent }) {
             );
           })}
         </div>
+        <p className="m-more">
+          {t.locale === "fr" ? "Et 8 autres modules dans l'application." : "Plus 8 more modules in the app."}
+        </p>
       </div>
     </section>
   );
