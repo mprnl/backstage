@@ -37,11 +37,12 @@ function decodeBase64Url(input: string): string {
 }
 
 export function encodeEmail(raw: string): string {
-  return Buffer.from(raw)
+  let encoded = Buffer.from(raw)
     .toString("base64")
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+    .replaceAll("+", "-")
+    .replaceAll("/", "_");
+  while (encoded.endsWith("=")) encoded = encoded.slice(0, -1);
+  return encoded;
 }
 
 export function extractHeader(headers: GmailHeader[], name: string): string {
@@ -56,25 +57,78 @@ export function encodeRfc2047(value: string): string {
   return `=?UTF-8?B?${encoded}?=`;
 }
 
+const ENTITIES: Record<string, string> = {
+  "&amp;": "&",
+  "&nbsp;": " ",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+};
+
+function decodeEntities(text: string): string {
+  return text.replace(/&(?:amp|nbsp|lt|gt|quot|#39);/gi, (entity) => {
+    return ENTITIES[entity.toLowerCase()] ?? entity;
+  });
+}
+
+function isBlockCloseTag(tag: string): boolean {
+  return /^<\/(?:p|div|tr|li|h[1-6]|table)(?:\s[^>]*)?>$/i.test(tag);
+}
+
 // Les emails HTML-only n'ont pas de version texte : on extrait le texte du HTML
 // plutôt que de renvoyer un contenu vide ou du HTML brut illisible.
 export function extractTextFromHtml(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/gi, "")
-    .replace(/<script[\s\S]*?<\/script>/gi, "")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|tr|li|h[1-6]|table)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
-    .replace(/&lt;/gi, "<")
-    .replace(/&gt;/gi, ">")
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/[ \t]+/g, " ")
-    .replace(/\n[ \t]+/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+  const lower = html.toLowerCase();
+  const chunks: string[] = [];
+  let index = 0;
+
+  while (index < html.length) {
+    const lt = html.indexOf("<", index);
+    if (lt < 0) {
+      chunks.push(html.slice(index));
+      break;
+    }
+    chunks.push(html.slice(index, lt));
+
+    const isStyle = lower.startsWith("<style", lt);
+    const isScript = lower.startsWith("<script", lt);
+    if (isStyle || isScript) {
+      const closingTag = isStyle ? "</style" : "</script";
+      const openEnd = html.indexOf(">", lt);
+      if (openEnd < 0) break;
+      const closeStart = lower.indexOf(closingTag, openEnd + 1);
+      if (closeStart < 0) break;
+      const closeEnd = html.indexOf(">", closeStart);
+      index = closeEnd < 0 ? html.length : closeEnd + 1;
+      continue;
+    }
+
+    const gt = html.indexOf(">", lt);
+    if (gt < 0) {
+      chunks.push(html.slice(lt));
+      break;
+    }
+    const tag = html.slice(lt, gt + 1);
+    const tagLower = tag.toLowerCase();
+    if (tagLower === "<br>" || tagLower.startsWith("<br ") || tagLower.startsWith("<br/")) {
+      chunks.push("\n");
+    } else if (isBlockCloseTag(tag)) {
+      chunks.push("\n");
+    }
+    index = gt + 1;
+  }
+
+  const lines = decodeEntities(chunks.join(""))
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+/g, " ").trim());
+
+  const result: string[] = [];
+  for (const line of lines) {
+    if (line === "" && result.at(-1) === "") continue;
+    result.push(line);
+  }
+  return result.join("\n").replace(/^\n+|\n+$/g, "").trim();
 }
 
 function findBodyPart(

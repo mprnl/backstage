@@ -112,7 +112,7 @@ function appendGmailSignature(body: string, signature: string): string {
   ) {
     return body;
   }
-  return `${body.replace(/\s+$/, "")}\n\n${clean}`;
+  return `${body.trimEnd()}\n\n${clean}`;
 }
 
 function extractAllEmails(header: string): string[] {
