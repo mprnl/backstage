@@ -5,9 +5,12 @@ const web = { isSafeFetchUrl: vi.fn(), safeFetchText: vi.fn() };
 const ai = { chatCompletion: vi.fn() };
 const appConfig = { getConfig: vi.fn(), getModel: vi.fn() };
 const googleActions = {
+  createGmailReplyDraft: vi.fn(),
   fetchGmailThreads: vi.fn(),
   fetchGmailThread: vi.fn(),
   fetchGmailMessage: vi.fn(),
+  sendGmailMessage: vi.fn(),
+  sendGmailReply: vi.fn(),
 };
 const push = { sendPushToAll: vi.fn() };
 
@@ -124,5 +127,53 @@ describe("contexte de module", () => {
     expect(googleActions.fetchGmailThreads).toHaveBeenCalledWith("accreditation", 5);
     expect(googleActions.fetchGmailThread).toHaveBeenCalledWith("t1");
     expect(googleActions.fetchGmailMessage).toHaveBeenCalledWith("m1");
+  });
+
+  it("transmet les options d'envoi mail sans en inventer", async () => {
+    googleActions.sendGmailMessage.mockResolvedValue("sent-1");
+    googleActions.sendGmailReply.mockResolvedValue("sent-2");
+    googleActions.createGmailReplyDraft.mockResolvedValue({
+      draftId: "d1",
+      messageId: "m2",
+      threadId: "t1",
+    });
+    const ctx = createModuleContext("demo");
+
+    await expect(
+      ctx.mail?.send({
+        to: "a@b.fr",
+        subject: "Objet",
+        body: "Corps",
+        from: "alias@b.fr",
+        signature: false,
+      })
+    ).resolves.toBe("sent-1");
+    expect(googleActions.sendGmailMessage).toHaveBeenCalledWith(
+      "a@b.fr",
+      "Objet",
+      "Corps",
+      { from: "alias@b.fr", signature: false }
+    );
+
+    await expect(
+      ctx.mail?.sendReply("m1", "Merci", { from: "alias@b.fr", signature: true })
+    ).resolves.toBe("sent-2");
+    expect(googleActions.sendGmailReply).toHaveBeenCalledWith("m1", "Merci", {
+      from: "alias@b.fr",
+      signature: true,
+    });
+
+    await expect(
+      ctx.mail?.createReplyDraft({
+        messageId: "m1",
+        body: "Brouillon",
+        from: "alias@b.fr",
+      })
+    ).resolves.toEqual({ draftId: "d1", messageId: "m2", threadId: "t1" });
+    expect(googleActions.createGmailReplyDraft).toHaveBeenCalledWith(
+      "m1",
+      "Brouillon",
+      { from: "alias@b.fr" }
+    );
   });
 });

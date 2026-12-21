@@ -102,6 +102,7 @@ describe("createTestContext", () => {
       listMessages: async () => [],
       sendReply: async () => "",
       send: async () => "",
+      createReplyDraft: async () => ({ draftId: "", messageId: "", threadId: "" }),
     };
     const ctx = createTestContext({ mail });
     expect(ctx.mail).toBe(mail);

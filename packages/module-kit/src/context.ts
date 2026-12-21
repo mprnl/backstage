@@ -116,15 +116,34 @@ export interface ModuleMail {
   ) => Promise<GmailMessage[]>;
   /**
    * Répond à un message existant, rend l'identifiant du message envoyé.
+   * `from` choisit un alias vérifié ; `signature: false` omet la signature.
    * L'hôte invalide son propre cache de liste après l'envoi.
    */
-  readonly sendReply: (messageId: string, text: string) => Promise<string>;
-  /** Envoie un message neuf, rend l'identifiant du message envoyé. */
+  readonly sendReply: (
+    messageId: string,
+    body: string,
+    options?: { readonly from?: string; readonly signature?: boolean }
+  ) => Promise<string>;
+  /**
+   * Envoie un message neuf, rend l'identifiant du message envoyé.
+   * Mêmes options d'alias et de signature que `sendReply`.
+   */
   readonly send: (input: {
     readonly to: string;
     readonly subject: string;
     readonly body: string;
+    readonly from?: string;
+    readonly signature?: boolean;
   }) => Promise<string>;
+  /**
+   * Crée un brouillon de réponse dans le fil du message, sans l'envoyer.
+   * `from` choisit un alias vérifié ; la signature active s'applique.
+   */
+  readonly createReplyDraft: (input: {
+    readonly messageId: string;
+    readonly body: string;
+    readonly from?: string;
+  }) => Promise<{ draftId: string; messageId: string; threadId: string }>;
 }
 
 /** Résultat de métadonnées d'une page. */
