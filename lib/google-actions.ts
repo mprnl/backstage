@@ -367,8 +367,99 @@ function compareGmailThreads(a: GmailThread, b: GmailThread): number {
   return a.id.localeCompare(b.id);
 }
 
-export async function sendGmailReply(emailId: string, responseText: string): Promise<string> {
+export type GmailSendOptions = { from?: string; signature?: boolean };
+
+type GmailSendAsEntry = {
+  sendAsEmail?: string;
+  displayName?: string;
+  signature?: string;
+  isPrimary?: boolean;
+  isDefault?: boolean;
+};
+
+type GmailSendAsList = {
+  sendAs?: GmailSendAsEntry[];
+};
+
+const GMAIL_SIGNATURE_TTL_MS = 5 * 60 * 1000;
+const GMAIL_SEND_AS_URL =
+  "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs";
+
+let gmailSendAsCache: { fetchedAt: number; entries: GmailSendAsEntry[] } | null = null;
+
+/** Vide le cache memoire des signatures (tests ou changement de compte). */
+export function invalidateGmailSignatureCache(): void {
+  gmailSendAsCache = null;
+}
+
+async function loadGmailSendAs(
+  auth: Awaited<ReturnType<typeof getGmailClient>>
+): Promise<GmailSendAsEntry[]> {
+  if (
+    gmailSendAsCache &&
+    Date.now() - gmailSendAsCache.fetchedAt < GMAIL_SIGNATURE_TTL_MS
+  ) {
+    return gmailSendAsCache.entries;
+  }
+  const response = await googleFetch<GmailSendAsList>(auth, GMAIL_SEND_AS_URL);
+  const entries = response?.sendAs ?? [];
+  gmailSendAsCache = { fetchedAt: Date.now(), entries };
+  return entries;
+}
+
+function selectGmailSendAs(entries: GmailSendAsEntry[]): GmailSendAsEntry | undefined {
+  return (
+    entries.find((entry) => entry.isPrimary) ??
+    entries.find((entry) => entry.isDefault) ??
+    entries[0]
+  );
+}
+
+/**
+ * Signature active du compte Gmail. En cas d'echec (scope manquant, panne,
+ * reponse vide), l'envoi continue sans signature : un mail sans signature vaut
+ * mieux qu'un mail perdu.
+ */
+async function resolveGmailSignature(
+  auth: Awaited<ReturnType<typeof getGmailClient>>
+): Promise<string> {
+  try {
+    const entries = await loadGmailSendAs(auth);
+    const raw = selectGmailSendAs(entries)?.signature?.trim() ?? "";
+    if (!raw) return "";
+    return /<[a-z][\s\S]*>/i.test(raw) ? extractTextFromHtml(raw) : raw;
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "raison inconnue";
+    console.warn(`[gmail] signature indisponible, envoi sans signature : ${reason}`);
+    return "";
+  }
+}
+
+function normalizeSignatureText(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+function appendGmailSignature(body: string, signature: string): string {
+  const clean = signature.trim();
+  if (!clean) return body;
+  const normalizedSignature = normalizeSignatureText(clean);
+  if (
+    normalizedSignature &&
+    normalizeSignatureText(body).includes(normalizedSignature)
+  ) {
+    return body;
+  }
+  return `${body.replace(/\s+$/, "")}\n\n${clean}`;
+}
+
+export async function sendGmailReply(
+  emailId: string,
+  responseText: string,
+  options?: GmailSendOptions
+): Promise<string> {
   const auth = await getGmailClient();
+  const signature =
+    options?.signature === false ? "" : await resolveGmailSignature(auth);
 
   const original = await googleFetch<GmailMessageRaw>(
     auth,
@@ -421,7 +512,7 @@ export async function sendGmailReply(emailId: string, responseText: string): Pro
   if (messageId) raw += `In-Reply-To: ${messageId}\n`;
   if (messageId || references) raw += `References: ${references ? `${references} ` : ""}${messageId}\n`;
   raw += `Content-Type: text/plain; charset="UTF-8"\n\n`;
-  raw += responseText;
+  raw += appendGmailSignature(responseText, signature);
 
   const sent = await googleFetch<{ id?: string }>(
     auth,
@@ -442,11 +533,15 @@ export async function sendGmailReply(emailId: string, responseText: string): Pro
 export async function sendGmailMessage(
   to: string,
   subject: string,
-  body: string
+  body: string,
+  options?: GmailSendOptions
 ): Promise<string> {
   const auth = await getGmailClient();
+  const signature =
+    options?.signature === false ? "" : await resolveGmailSignature(auth);
+  const content = appendGmailSignature(body, signature);
 
-  const raw = `To: ${to}\nSubject: ${encodeRfc2047(subject)}\nContent-Type: text/plain; charset="UTF-8"\n\n${body}`;
+  const raw = `To: ${to}\nSubject: ${encodeRfc2047(subject)}\nContent-Type: text/plain; charset="UTF-8"\n\n${content}`;
 
   const sent = await googleFetch<{ id?: string }>(
     auth,
