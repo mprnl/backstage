@@ -4,6 +4,7 @@ import accreditations from "./accreditations/module";
 import calendar from "./calendar/module";
 import concerts from "./concerts/module";
 import dailyBrief from "./daily-brief/module";
+import emailAssistant from "./email-assistant/module";
 import emails from "./emails/module";
 import followups from "./followups/module";
 import github from "./github/module";
@@ -21,4 +22,4 @@ import web from "./web/module";
  * consiste à écrire son dossier, l'ajouter ici, et l'activer dans
  * `modules.config.json` — aucune modification du noyau.
  */
-export const modules: readonly ModuleDefinition[] = [accreditations, calendar, concerts, dailyBrief, emails, followups, github, photo, reminders, schedule, watchLater, weather, web];
+export const modules: readonly ModuleDefinition[] = [accreditations, calendar, concerts, dailyBrief, emailAssistant, emails, followups, github, photo, reminders, schedule, watchLater, weather, web];
