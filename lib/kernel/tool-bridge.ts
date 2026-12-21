@@ -59,7 +59,7 @@ export function toParameters(schema: z.ZodType): Record<string, unknown> {
  */
 export async function runModuleTool(
   tool: RegisteredTool,
-  args: Record<string, unknown>
+  args: unknown
 ): Promise<ModuleToolRun> {
   const parsed = tool.definition.params.safeParse(args);
   if (!parsed.success) {
@@ -81,4 +81,27 @@ export async function runModuleTool(
       text: `Erreur : ${error instanceof Error ? error.message : String(error)}`,
     };
   }
+}
+
+/**
+ * Execute un outil de module par son nom, sans la confirmation du chat.
+ *
+ * Le nom est normalise (alias compris), les arguments valides par le schema de
+ * l'outil, puis le module tourne avec son propre contexte. Nom inconnu,
+ * arguments invalides et exception rendent `error` avec un texte francais,
+ * jamais un throw : un flux appelant (validation par mail) porte sa propre
+ * confirmation.
+ */
+export async function runToolDirect(
+  name: string,
+  input: unknown
+): Promise<ModuleToolRun> {
+  const tool = resolveModuleTool(name);
+  if (!tool) {
+    return {
+      status: "error",
+      text: `Erreur : outil inconnu (${name}).`,
+    };
+  }
+  return runModuleTool(tool, input);
 }

@@ -157,6 +157,14 @@ export function createModuleContext(
           : createGmailReplyDraft(messageId, body);
       },
     },
+    tools: {
+      // Import dynamique : le pont importe ce module pour creer le contexte
+      // d'un outil appele, l'importer ici statiquement ferait un cycle.
+      run: async (name, input) => {
+        const { runToolDirect } = await import("./tool-bridge");
+        return runToolDirect(name, input);
+      },
+    },
     calendar: {
       list: (range) => fetchGoogleCalendarEvents(range.from, range.to),
       create: (draft) =>
