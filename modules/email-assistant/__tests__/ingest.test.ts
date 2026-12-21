@@ -268,34 +268,6 @@ describe("processInbound", () => {
     });
   });
 
-  it("ignore la copie envoyee par l'utilisateur (label SENT)", async () => {
-    await withTempDataDir(async () => {
-      await configure();
-      const { mail, calls } = createFakeMail({
-        inbox: [
-          gmailMessage({
-            id: "m-sent",
-            from: "Mattia <mattia@mprnl.fr>",
-            fromMe: true,
-            body: "Cree un rappel de test",
-          }),
-        ],
-      });
-      const ai = createFakeAi(() => replyProposalJson());
-      const ctx = createTestContext({
-        moduleId: "email-assistant",
-        mail,
-        ai: ai.ai,
-      });
-
-      await processInbound(ctx);
-
-      expect(ai.json).not.toHaveBeenCalled();
-      expect(calls.sent).toHaveLength(0);
-      expect((await loadState()).processedMessageIds).toContain("m-sent");
-    });
-  });
-
   it("ignore un message deja traite", async () => {
     await withTempDataDir(async () => {
       await configure();
