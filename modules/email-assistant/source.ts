@@ -187,7 +187,10 @@ export function buildSourceSearchQuery(
   const subject = headers.subject ? escapeGmailQueryValue(headers.subject) : "";
   if (subject) parts.push(`subject:"${subject}"`);
 
-  const from = headers.from ? escapeGmailQueryValue(headers.from) : "";
+  const fromEmail = extractEmailAddress(headers.from ?? undefined);
+  const from = headers.from
+    ? escapeGmailQueryValue(fromEmail ?? headers.from)
+    : "";
   if (from) parts.push(`from:"${from}"`);
 
   const sourceDate = parseMailDate(headers.date);
@@ -195,7 +198,7 @@ export function buildSourceSearchQuery(
     const windowDays = options.windowDays ?? DEFAULT_WINDOW_DAYS;
     const dayMs = 24 * 60 * 60 * 1000;
     const start = new Date(sourceDate.getTime() - windowDays * dayMs);
-    const end = new Date(sourceDate.getTime() + (windowDays + 1) * dayMs);
+    const end = new Date(sourceDate.getTime() + windowDays * dayMs);
     parts.push(`after:${formatGmailDate(start)}`);
     parts.push(`before:${formatGmailDate(end)}`);
   }
