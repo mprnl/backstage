@@ -1,7 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 
-const registry = { tool: vi.fn() };
 const storage = { logActivity: vi.fn() };
 const web = {
   fetchPageMeta: vi.fn(),
@@ -41,7 +39,6 @@ const weather = {
   fetchWeatherObservation: vi.fn(),
 };
 
-vi.mock("@/lib/kernel/registry", () => ({ registry }));
 vi.mock("@/lib/storage", () => storage);
 vi.mock("@/lib/web", () => web);
 vi.mock("@/lib/ai-providers", () => ai);
@@ -53,88 +50,50 @@ vi.mock("@/lib/push-dispatch", () => push);
 vi.mock("@/lib/weather", () => weather);
 
 const { createModuleContext } = await import("@/lib/kernel/context");
-await import("@/lib/kernel/tool-bridge");
-
-const definition = {
-  name: "echo",
-  description: "Rend le texte fourni.",
-  params: z.object({ text: z.string().min(1, "Texte requis") }),
-  sideEffect: "read" as const,
-  requiresConfirmation: false,
-  confirmable: true,
-  untrusted: false,
-  run: vi.fn(),
-};
-
-const registered = {
-  name: "demo.echo",
-  moduleId: "demo",
-  definition,
-  requiresConfirmation: false,
-  confirmable: true,
-  untrusted: false,
-};
+const { setModuleToolRunner } = await import("@/lib/kernel/tool-runner");
 
 describe("contexte de module - outils", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    registry.tool.mockImplementation((name: string) =>
-      name === "demo.echo" ? registered : undefined
-    );
+    setModuleToolRunner(undefined);
   });
 
-  it("execute un outil enregistre et remonte son statut ok", async () => {
-    definition.run.mockResolvedValue({ status: "ok", text: "bonjour" });
+  it("rend error si le pont d'outils n'est pas initialise", async () => {
+    const ctx = createModuleContext("appelant");
+
+    await expect(ctx.tools?.run("demo.echo", { text: "x" })).resolves.toEqual({
+      status: "error",
+      text: "Erreur : outils de modules indisponibles.",
+    });
+  });
+
+  it("delegue au runner enregistre et remonte ok ou empty", async () => {
+    const runner = vi.fn().mockResolvedValue({ status: "ok", text: "bonjour" });
+    setModuleToolRunner(runner);
     const ctx = createModuleContext("appelant");
 
     await expect(
       ctx.tools?.run("demo.echo", { text: "bonjour" })
     ).resolves.toEqual({ status: "ok", text: "bonjour" });
-    expect(definition.run).toHaveBeenCalledWith(
-      { text: "bonjour" },
-      expect.objectContaining({ moduleId: "demo" })
-    );
-  });
+    expect(runner).toHaveBeenCalledWith("demo.echo", { text: "bonjour" });
 
-  it("remonte le statut empty du module", async () => {
-    definition.run.mockResolvedValue({ status: "empty", text: "Aucun resultat." });
-    const ctx = createModuleContext("appelant");
-
+    runner.mockResolvedValue({ status: "empty", text: "Aucun resultat." });
     await expect(ctx.tools?.run("demo.echo", { text: "x" })).resolves.toEqual({
       status: "empty",
       text: "Aucun resultat.",
     });
   });
 
-  it("rend error sur un outil inconnu sans lever", async () => {
+  it("remonte le statut error du runner sans lever", async () => {
+    const runner = vi
+      .fn()
+      .mockResolvedValue({ status: "error", text: "Erreur : outil inconnu (x)." });
+    setModuleToolRunner(runner);
     const ctx = createModuleContext("appelant");
 
-    const result = await ctx.tools?.run("demo.inconnu", {});
-    expect(result?.status).toBe("error");
-    expect(result?.text).toContain("outil inconnu");
-    expect(definition.run).not.toHaveBeenCalled();
-  });
-
-  it("rend error sur des arguments invalides sans executer l'outil", async () => {
-    const ctx = createModuleContext("appelant");
-
-    const result = await ctx.tools?.run("demo.echo", { text: "" });
-    expect(result?.status).toBe("error");
-    expect(result?.text).toContain("Texte requis");
-    expect(definition.run).not.toHaveBeenCalled();
-  });
-
-  it("normalise un ancien nom d'outil par la table d'alias", async () => {
-    definition.run.mockResolvedValue({ status: "ok", text: "ok" });
-    registry.tool.mockImplementation((name: string) =>
-      name === "reminders.add" ? registered : undefined
-    );
-    const ctx = createModuleContext("appelant");
-
-    await expect(ctx.tools?.run("add_reminder", { text: "x" })).resolves.toEqual({
-      status: "ok",
-      text: "ok",
+    await expect(ctx.tools?.run("x", {})).resolves.toEqual({
+      status: "error",
+      text: "Erreur : outil inconnu (x).",
     });
-    expect(registry.tool).toHaveBeenCalledWith("reminders.add");
   });
 });

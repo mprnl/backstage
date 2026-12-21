@@ -15,8 +15,8 @@ export type ModuleToolRunner = (
 
 let runner: ModuleToolRunner | undefined;
 
-/** Enregistre le runner appele par `ctx.tools.run`. */
-export function setModuleToolRunner(next: ModuleToolRunner): void {
+/** Enregistre le runner appele par `ctx.tools.run` (`undefined` le retire). */
+export function setModuleToolRunner(next: ModuleToolRunner | undefined): void {
   runner = next;
 }
 

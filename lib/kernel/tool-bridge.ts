@@ -107,6 +107,15 @@ export async function runToolDirect(
   return runModuleTool(tool, input);
 }
 
-// Le pont s'enregistre aupres du contexte sans que celui-ci l'importe : c'est
-// ce sens unique qui garde le graphe sans cycle avec le registre.
-setModuleToolRunner(runToolDirect);
+/**
+ * Enregistre le pont comme runner du contexte. Idempotent : chaque point
+ * d'entree qui cree un contexte ou execute un job l'appelle avant usage, sans
+ * dependre de l'ordre des imports.
+ */
+export function initializeModuleTools(): void {
+  setModuleToolRunner(runToolDirect);
+}
+
+// Le pont s'enregistre des son chargement pour les chemins de chat existants ;
+// les points d'entree hors chat appellent explicitement `initializeModuleTools`.
+initializeModuleTools();
