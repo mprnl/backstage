@@ -696,6 +696,10 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.notify({ title, body, url?, tag?, data? })` | notification poussée vers les appareils, `true` si au moins un l'a reçue | le module n'annonce pas l'échéance |
 | `ctx.mail.listThreads(query?, maxThreads?)` | fils Gmail correspondant à une recherche, du plus récent au plus ancien | le module refuse la lecture de la boîte |
 | `ctx.mail.getThread(id)` / `ctx.mail.getMessage(id)` | fil ou message complet par identifiant, `null` s'il n'existe pas | idem |
+| `ctx.mail.listMessages(query?, maxMessages?)` | messages à plat, tous fils confondus, du plus récent au plus ancien | idem |
+| `ctx.mail.sendReply(messageId, body, options?)` / `ctx.mail.send(input)` | envoi d'une réponse ou d'un message neuf, avec alias `from` et `signature` | le module n'envoie pas |
+| `ctx.mail.createReplyDraft({ messageId, body, from? })` | brouillon de réponse dans le fil du message, sans envoi | le module refuse de créer le brouillon |
+| `ctx.tools.run(name, input)` | exécute un outil du registre, statut `ok`, `error` ou `empty` et texte | le module refuse d'exécuter |
 | `ctx.weather.current(city)` | observation courante structurée (températures, humidité, vent, description), `null` si indisponible | le module refuse la météo |
 | `ctx.weather.forecast(venue, date)` | prévision du jour demandé pour ce lieu, `null` sinon | idem |
 | `ctx.github.isConfigured()` / `ctx.github.repo()` | jeton et dépôt cibles configurés | le module refuse l'action |
@@ -708,8 +712,9 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.web.search(query)` | réponse textuelle du moteur de recherche | le module refuse la recherche |
 | `ctx.web.pageMeta(url)` | titre et miniature d'une page, garde anti-SSRF du noyau | idem |
 
-`net`, `ai`, `notify`, `mail`, `weather`, `github`, `calendar`, `web` et `brief`
-sont optionnelles dans le type : un contexte de test peut rester minimal, mais
+`net`, `ai`, `notify`, `mail`, `tools`, `weather`, `github`, `calendar`, `web`
+et `brief` sont optionnelles dans le type : un contexte de test peut rester
+minimal, mais
 un module doit alors dégrader proprement, jamais lever ni inventer un résultat.
 
 Les types `GmailThread`, `GmailMessage`, `WeatherObservation`, `WeatherForecast`,
@@ -802,7 +807,9 @@ doit apporter la meme garantie ou accepter un double effet documente.
   `daily-brief` (`* 7 * * *`, fenetre d'une heure pour ne pas perdre le brief
   sur un tick en retard, l'anti-doublon n'en envoyant qu'un), `schedule-notifications` (notifications de cours
   et synchronisation CESAR, chaque minute), `accreditations-follow-up`
-  (`0 * * * *`, relance des demandes envoyees depuis 7 jours). `checkScheduleNotifs` et
+  (`0 * * * *`, relance des demandes envoyees depuis 7 jours),
+  `email-assistant` (`*/2 * * * *`, confirmations puis mails entrants, sous
+  verrou partage du store). `checkScheduleNotifs` et
   `syncScheduleIfStale` appartiennent au module `schedule`, pas au job
   `reminders` : un module desactive ne publie donc ni page, ni outil, ni job.
 - `accreditations-follow-up` n'envoie aucun email. Le module `emails` ne
@@ -822,6 +829,33 @@ doit apporter la meme garantie ou accepter un double effet documente.
   script.
 - Limites v1 (ADR 0001, decision I) : pas de file durable, pas de reprise apres
   redemarrage, pas de retry applicatif, pas d'observabilite dediee des jobs.
+
+## Assistant mail (`modules/email-assistant`)
+
+Deux canaux : le **fil tiers** (un mail transféré à `backstage@mprnl.fr`)
+retrouve le mail d'origine, prépare une proposition d'actions et envoie un
+récapitulatif privé à `ownerAddress` ; le **fil privé Backstage** reçoit les
+réponses de Mattia (`ok`, `ok 1,3`, `confirme`, `non`, `annule`, modification)
+et exécute uniquement les actions validées. Une proposition expire au bout de
+7 jours.
+
+- **État local** : `data/email-assistant/state.json` porte les propositions,
+  les identifiants de messages traités et le verrou ; la configuration vit dans
+  `data/email-assistant/config.json` (`allowedAddresses`, `ownerAddress`,
+  `botAddress`, `gmailQuery`). Sans allowlist ou sans propriétaire, le module
+  journalise un avertissement et ne traite rien.
+- **Cron et verrou** : le job `email-assistant` (`*/2 * * * *`) acquiert le
+  verrou du store avec un propriétaire unique par passage et un TTL de
+  5 minutes, puis traite les confirmations avant les messages entrants. Une
+  étape en erreur est journalisée sans empêcher l'autre ni la libération du
+  verrou en `finally`. Un second passage concurrent est ignoré.
+- **Sécurité** : seuls les expéditeurs de l'allowlist (ou le propriétaire) sont
+  traités, les messages du bot et les citations sont ignorés, et aucune action
+  n'est lancée sans validation. Les réponses à un tiers sont seulement des
+  brouillons Gmail (`ctx.mail.createReplyDraft`) : aucun envoi direct à un
+  tiers en v1. Les actions outils passent par `ctx.tools` sur une liste
+  fermée (`reminders.add`, `calendar.create`, `photo.add`,
+  `accreditations.scan`) et sont tracées dans le journal d'activité.
 
 ## Emploi du temps CESAR (`lib/cesar-client.ts`)
 
