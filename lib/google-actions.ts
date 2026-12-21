@@ -464,11 +464,15 @@ function appendGmailSignature(body: string, signature: string): string {
   return `${body.replace(/\s+$/, "")}\n\n${clean}`;
 }
 
-export async function sendGmailReply(
+async function buildGmailReplyPayload(
   emailId: string,
   responseText: string,
   options?: GmailSendOptions
-): Promise<string> {
+): Promise<{
+  auth: Awaited<ReturnType<typeof getGmailClient>>;
+  raw: string;
+  threadId: string;
+}> {
   const auth = await getGmailClient();
   const signature =
     options?.signature === false
@@ -529,6 +533,19 @@ export async function sendGmailReply(
   if (messageId || references) raw += `References: ${references ? `${references} ` : ""}${messageId}\n`;
   raw += `Content-Type: text/plain; charset="UTF-8"\n\n`;
   raw += appendGmailSignature(responseText, signature);
+  return { auth, raw, threadId };
+}
+
+export async function sendGmailReply(
+  emailId: string,
+  responseText: string,
+  options?: GmailSendOptions
+): Promise<string> {
+  const { auth, raw, threadId } = await buildGmailReplyPayload(
+    emailId,
+    responseText,
+    options
+  );
 
   const sent = await googleFetch<{ id?: string }>(
     auth,
@@ -544,6 +561,41 @@ export async function sendGmailReply(
 
   invalidateGmailListCache();
   return sent.id ?? "";
+}
+
+/**
+ * Cree un brouillon de reponse dans le fil d'origine, sans jamais l'envoyer.
+ * Memes en-tetes et meme signature que `sendGmailReply`.
+ */
+export async function createGmailReplyDraft(
+  emailId: string,
+  responseText: string,
+  options?: GmailSendOptions
+): Promise<{ draftId: string; messageId: string; threadId: string }> {
+  const { auth, raw, threadId } = await buildGmailReplyPayload(
+    emailId,
+    responseText,
+    options
+  );
+
+  const draft = await googleFetch<{
+    id?: string;
+    message?: { id?: string; threadId?: string };
+  }>(auth, "https://gmail.googleapis.com/gmail/v1/users/me/drafts", {
+    method: "POST",
+    body: JSON.stringify({
+      message: {
+        raw: encodeEmail(raw),
+        threadId,
+      },
+    }),
+  });
+
+  return {
+    draftId: draft?.id ?? "",
+    messageId: draft?.message?.id ?? "",
+    threadId: draft?.message?.threadId || threadId,
+  };
 }
 
 export async function sendGmailMessage(
