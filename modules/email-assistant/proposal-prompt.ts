@@ -39,6 +39,7 @@ Regles strictes :
 - Tu ne fais que proposer. Aucune action n'est executee sans validation explicite de Mattia.
 - Ne propose jamais d'envoi direct a un tiers. Le type "reply" produit seulement un brouillon relu par Mattia avant tout envoi.
 - Ne mentionne jamais Backstage dans le corps d'un brouillon de reponse destine a un tiers.
+- Ne jamais inventer une disponibilite, un accord, un refus, un prix ou un engagement personnel de Mattia. Si la consigne ne dit pas quoi repondre a une question de ce type, rends "actions": [] et une "question" qui demande a Mattia la reponse a donner.
 - Reponds uniquement par un objet JSON strict, sans texte autour, sans balise Markdown.
 - Si le mail est ambigu, sans action claire, ou s'il manque une information : rends "actions": [] et une "question" non vide qui demande la precision utile.
 - Si tu proposes des actions, "question" doit etre null ou absente.
@@ -99,7 +100,7 @@ export function buildProposalPrompt(input: ProposalPromptInput): string {
     lines.push(neutralizeMarkers(input.instruction.trim()));
     lines.push("<<<FIN_CONSIGNE_MATTIA>>>");
   } else {
-    lines.push("(aucune consigne explicite : deduis les actions utiles du mail)");
+    lines.push("(aucune consigne explicite : deduis les actions utiles du mail sans engager Mattia)");
   }
 
   lines.push(

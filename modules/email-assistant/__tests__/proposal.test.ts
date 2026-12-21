@@ -29,6 +29,8 @@ describe("prompt de proposition", () => {
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("NON FIABLE");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("brouillon");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("Ne propose jamais d'envoi direct");
+    expect(PROPOSAL_SYSTEM_PROMPT).toContain("Ne jamais inventer une disponibilite");
+    expect(PROPOSAL_SYSTEM_PROMPT).toContain("demande a Mattia la reponse a donner");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain(PROPOSAL_JSON_SCHEMA_TEXT);
   });
 
