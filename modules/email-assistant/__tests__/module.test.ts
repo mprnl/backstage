@@ -21,6 +21,8 @@ vi.mock("../ingest", () => ({
 import module from "../module";
 import { loadState, tryAcquireLock } from "../store";
 
+const EXPECTED_LOCK_TTL_MS = 30 * 60 * 1000;
+
 function jobHandler() {
   const job = module.jobs?.[0];
   if (!job) throw new Error("job email-assistant absent");
@@ -48,11 +50,15 @@ describe("module assistant mail", () => {
     await withTempDataDir(async () => {
       const ctx = createTestContext({ moduleId: "email-assistant" });
       const order: string[] = [];
-      let lockDuringConfirmations: string | undefined;
+      const startedAt = Date.now();
+      let lockOwnerDuringConfirmations: string | undefined;
+      let lockExpiresAt = Number.NaN;
 
       steps.processConfirmations.mockImplementation(async () => {
         order.push("confirmations");
-        lockDuringConfirmations = (await loadState()).lock?.owner;
+        const lock = (await loadState()).lock;
+        lockOwnerDuringConfirmations = lock?.owner;
+        lockExpiresAt = lock ? Date.parse(lock.expiresAt) : Number.NaN;
       });
       steps.processInbound.mockImplementation(async () => {
         order.push("entrants");
@@ -61,7 +67,13 @@ describe("module assistant mail", () => {
       await jobHandler()(ctx);
 
       expect(order).toEqual(["confirmations", "entrants"]);
-      expect(lockDuringConfirmations).toMatch(/^email-assistant:/);
+      expect(lockOwnerDuringConfirmations).toMatch(/^email-assistant:/);
+      expect(lockExpiresAt - startedAt).toBeGreaterThanOrEqual(
+        EXPECTED_LOCK_TTL_MS - 1000
+      );
+      expect(lockExpiresAt - startedAt).toBeLessThanOrEqual(
+        EXPECTED_LOCK_TTL_MS + 1000
+      );
       expect((await loadState()).lock).toBeNull();
       expect(ctx.logs.filter((entry) => entry.level === "error")).toHaveLength(0);
     });
@@ -84,10 +96,15 @@ describe("module assistant mail", () => {
   it("journalise l'echec des confirmations sans empecher les entrants et libere le verrou", async () => {
     await withTempDataDir(async () => {
       const ctx = createTestContext({ moduleId: "email-assistant" });
-      steps.processConfirmations.mockRejectedValue(new Error("panne confirmation"));
+      let lockDuringFailure: string | undefined;
+      steps.processConfirmations.mockImplementation(async () => {
+        lockDuringFailure = (await loadState()).lock?.owner;
+        throw new Error("panne confirmation");
+      });
 
       await expect(jobHandler()(ctx)).resolves.toBeUndefined();
 
+      expect(lockDuringFailure).toMatch(/^email-assistant:/);
       expect(steps.processConfirmations).toHaveBeenCalledTimes(1);
       expect(steps.processInbound).toHaveBeenCalledTimes(1);
       expect(

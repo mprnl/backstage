@@ -6,8 +6,12 @@ import { processConfirmations } from "./confirm";
 import { processInbound } from "./ingest";
 import { releaseLock, tryAcquireLock } from "./store";
 
-/** Duree de vie du verrou d'un passage : un passage bloque est abandonne apres 5 minutes. */
-const LOCK_TTL_MS = 5 * 60 * 1000;
+/**
+ * Duree de vie du verrou d'un passage : 30 minutes pour couvrir un lot de
+ * 20 messages avec appels IA et confirmations. Un verrou orphelin (processus
+ * interrompu) n'est libere qu'a expiration, apres ce delai.
+ */
+const LOCK_TTL_MS = 30 * 60 * 1000;
 
 async function runStep(
   ctx: ModuleContext,
