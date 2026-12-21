@@ -5,7 +5,7 @@ const mockRequireSession = vi.fn();
 vi.mock("@/lib/session", () => ({ requireSession: mockRequireSession }));
 
 const mockGenerateAuthUrl = vi.fn(
-  (options: { state?: string }) =>
+  (options: { state?: string; scope?: string[] }) =>
     `https://accounts.google.com/o/oauth2/auth?state=${encodeURIComponent(options.state ?? "")}`
 );
 vi.mock("@/lib/google-client", () => ({
@@ -81,5 +81,22 @@ describe("GET /api/auth/google — initiation OAuth", () => {
       makeRequest("http://localhost/api/auth/google?type=gmail&redirect=%2Freminders")
     );
     expect(stateFrom(res)?.redirect).toBe("/reminders");
+  });
+
+  it("demande les scopes Gmail de lecture des reglages (signature)", async () => {
+    await GET(makeRequest("http://localhost/api/auth/google?type=gmail"));
+    const gmailCall = mockGenerateAuthUrl.mock.calls.at(-1)?.[0];
+    expect(gmailCall?.scope).toContain("https://www.googleapis.com/auth/gmail.modify");
+    expect(gmailCall?.scope).toContain(
+      "https://www.googleapis.com/auth/gmail.settings.readonly"
+    );
+  });
+
+  it("n'ajoute pas le scope Gmail au compte calendrier", async () => {
+    await GET(makeRequest("http://localhost/api/auth/google?type=calendar"));
+    const calendarCall = mockGenerateAuthUrl.mock.calls.at(-1)?.[0];
+    expect(calendarCall?.scope).not.toContain(
+      "https://www.googleapis.com/auth/gmail.settings.readonly"
+    );
   });
 });

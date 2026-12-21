@@ -12,6 +12,7 @@ import {
 const SCOPES: Record<GoogleAccountType, string[]> = {
   gmail: [
     "https://www.googleapis.com/auth/gmail.modify",
+    "https://www.googleapis.com/auth/gmail.settings.readonly",
     "https://www.googleapis.com/auth/userinfo.profile",
   ],
   calendar: [
