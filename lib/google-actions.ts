@@ -407,7 +407,18 @@ async function loadGmailSendAs(
   return entries;
 }
 
-function selectGmailSendAs(entries: GmailSendAsEntry[]): GmailSendAsEntry | undefined {
+function selectGmailSendAs(
+  entries: GmailSendAsEntry[],
+  from?: string
+): GmailSendAsEntry | undefined {
+  if (from) {
+    const target = from.toLowerCase();
+    const alias = entries.find((entry) => {
+      const email = (entry.sendAsEmail ?? "").toLowerCase();
+      return email !== "" && target.includes(email);
+    });
+    if (alias) return alias;
+  }
   return (
     entries.find((entry) => entry.isPrimary) ??
     entries.find((entry) => entry.isDefault) ??
@@ -421,11 +432,12 @@ function selectGmailSendAs(entries: GmailSendAsEntry[]): GmailSendAsEntry | unde
  * mieux qu'un mail perdu.
  */
 async function resolveGmailSignature(
-  auth: Awaited<ReturnType<typeof getGmailClient>>
+  auth: Awaited<ReturnType<typeof getGmailClient>>,
+  from?: string
 ): Promise<string> {
   try {
     const entries = await loadGmailSendAs(auth);
-    const raw = selectGmailSendAs(entries)?.signature?.trim() ?? "";
+    const raw = selectGmailSendAs(entries, from)?.signature?.trim() ?? "";
     if (!raw) return "";
     return /<[a-z][\s\S]*>/i.test(raw) ? extractTextFromHtml(raw) : raw;
   } catch (error) {
@@ -459,7 +471,9 @@ export async function sendGmailReply(
 ): Promise<string> {
   const auth = await getGmailClient();
   const signature =
-    options?.signature === false ? "" : await resolveGmailSignature(auth);
+    options?.signature === false
+      ? ""
+      : await resolveGmailSignature(auth, options?.from);
 
   const original = await googleFetch<GmailMessageRaw>(
     auth,
@@ -503,7 +517,9 @@ export async function sendGmailReply(
 
   const replySubject = subject.match(/^Re:/i) ? subject : `Re: ${subject}`;
 
-  let raw = `To: ${toRecipients.join(", ")}\n`;
+  let raw = "";
+  if (options?.from) raw += `From: ${encodeRfc2047(options.from)}\n`;
+  raw += `To: ${toRecipients.join(", ")}\n`;
   raw += `Subject: ${encodeRfc2047(replySubject)}\n`;
   // Conserver les CC originaux (sauf l'utilisateur lui-même dans un mail envoyé)
   if (ccHeader) {
@@ -538,10 +554,13 @@ export async function sendGmailMessage(
 ): Promise<string> {
   const auth = await getGmailClient();
   const signature =
-    options?.signature === false ? "" : await resolveGmailSignature(auth);
+    options?.signature === false
+      ? ""
+      : await resolveGmailSignature(auth, options?.from);
   const content = appendGmailSignature(body, signature);
 
-  const raw = `To: ${to}\nSubject: ${encodeRfc2047(subject)}\nContent-Type: text/plain; charset="UTF-8"\n\n${content}`;
+  const fromHeader = options?.from ? `From: ${encodeRfc2047(options.from)}\n` : "";
+  const raw = `${fromHeader}To: ${to}\nSubject: ${encodeRfc2047(subject)}\nContent-Type: text/plain; charset="UTF-8"\n\n${content}`;
 
   const sent = await googleFetch<{ id?: string }>(
     auth,

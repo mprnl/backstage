@@ -800,6 +800,53 @@ describe("signature Gmail des envois", () => {
 
     expect(decodeRaw(double.sent())).toContain("Corps\n\nMattia");
   });
+
+  it("ajoute l'en-tete From a une reponse avec un alias verifie", async () => {
+    const double = sendingRoutes();
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailReply("orig", "Merci", {
+        from: "backstage@mprnl.fr",
+        signature: false,
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw.startsWith("From: backstage@mprnl.fr\nTo: presse@salle.fr")).toBe(true);
+  });
+
+  it("ajoute l'en-tete From a un message simple", async () => {
+    const double = sendingRoutes();
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps", {
+        from: "Backstage <backstage@mprnl.fr>",
+        signature: false,
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw).toContain("From: Backstage <backstage@mprnl.fr>\nTo: dest@example.com");
+  });
+
+  it("choisit la signature de l'alias quand From correspond", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        { sendAsEmail: "moi@mprnl.fr", signature: "Signature perso", isPrimary: true },
+        { sendAsEmail: "backstage@mprnl.fr", signature: "Signature Backstage" },
+      ],
+    });
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps", {
+        from: "backstage@mprnl.fr",
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw).toContain("Corps\n\nSignature Backstage");
+    expect(raw).not.toContain("Signature perso");
+  });
 });
 
 describe("calendrier — lecture et mutations", () => {
