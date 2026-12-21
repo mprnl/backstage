@@ -29,6 +29,7 @@ import { fetchPageMeta, isSafeFetchUrl, safeFetchText, webSearch } from "@/lib/w
 import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
+import { getModuleToolRunner } from "./tool-runner";
 
 function mailSendOptions(
   from?: string,
@@ -158,11 +159,17 @@ export function createModuleContext(
       },
     },
     tools: {
-      // Import dynamique : le pont importe ce module pour creer le contexte
-      // d'un outil appele, l'importer ici statiquement ferait un cycle.
+      // Aucun import du pont ici : il importerait le registre, qui remonte au
+      // job-runner et donc a ce contexte. Le pont s'enregistre a son chargement.
       run: async (name, input) => {
-        const { runToolDirect } = await import("./tool-bridge");
-        return runToolDirect(name, input);
+        const runner = getModuleToolRunner();
+        if (!runner) {
+          return {
+            status: "error",
+            text: "Erreur : outils de modules indisponibles.",
+          };
+        }
+        return runner(name, input);
       },
     },
     calendar: {
