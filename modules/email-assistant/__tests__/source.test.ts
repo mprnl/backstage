@@ -30,6 +30,29 @@ describe("parseForwardedHeaders", () => {
     });
   });
 
+  it("ignore une signature contenant une URL avant le bloc transfere", () => {
+    const body = [
+      "Fait une reponse",
+      "",
+      "*Mattia PARRINELLO*",
+      "*Photographe Live & Concert | www.mprnl.fr <http://www.mprnl.fr>*",
+      "",
+      "---------- Forwarded message ---------",
+      "De : Mattia Parrinello <contactperso.mp@gmail.com>",
+      "Date: lun. 21 déc. 2026, 15:54",
+      "Subject: Prise de rendez vous",
+      "To: <contact.mprnl@gmail.com>",
+      "",
+      "Bonjour",
+    ].join("\n");
+    expect(parseForwardedHeaders(body)).toEqual({
+      from: "Mattia Parrinello <contactperso.mp@gmail.com>",
+      date: "lun. 21 déc. 2026, 15:54",
+      subject: "Prise de rendez vous",
+      to: "<contact.mprnl@gmail.com>",
+    });
+  });
+
   it("extrait les en-tetes anglais et Outlook", () => {
     const body = [
       "-----Original Message-----",

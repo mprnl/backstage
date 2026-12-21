@@ -65,7 +65,18 @@ export function parseForwardedHeaders(text: string): ForwardedHeaders {
     const label = normalizeForCompare(match[1] ?? "");
     const value = cleanHeaderValue(match[2] ?? "");
     if (!value) continue;
-    if (!foundAny) foundAny = true;
+    const recognized =
+      label === "de" ||
+      label === "from" ||
+      label === "objet" ||
+      label === "subject" ||
+      label === "date" ||
+      label === "envoye" ||
+      label === "sent" ||
+      label === "a" ||
+      label === "to";
+    if (!recognized) continue;
+    foundAny = true;
     switch (label) {
       case "de":
       case "from":
