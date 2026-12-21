@@ -137,6 +137,8 @@ describe("outils calendrier", () => {
 
     expect(result.text).toContain("Concert");
     expect(result.text).toContain("Zenith");
+    expect(result.text).toContain("21:00");
+    expect(result.text).toContain("00:00");
     const range = calendar.list.mock.calls[0]?.[0] as {
       from: string;
       to: string;
