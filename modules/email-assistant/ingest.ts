@@ -87,6 +87,15 @@ async function processMessage(
     return;
   }
 
+  if (message.fromMe) {
+    await markProcessed(message.id);
+    ctx.log(
+      "info",
+      `Message ${message.id} ignore : copie envoyee par l'utilisateur`
+    );
+    return;
+  }
+
   const sender = normalizeAddress(message.from);
   const bot = normalizeAddress(config.botAddress);
   const owner = normalizeAddress(config.ownerAddress);
