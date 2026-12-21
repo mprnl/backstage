@@ -1,0 +1,27 @@
+{
+  "name": "backstage-module-email-assistant",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Module externe BACKSTAGE : assistant mail, propositions d'actions validees par Mattia.",
+  "license": "MIT",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@backstage/module-kit": "*",
+    "zod": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@backstage/module-kit": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0",
+    "vitest": "^4.0.0",
+    "zod": "^4.6.0"
+  }
+}
