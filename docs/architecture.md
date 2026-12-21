@@ -846,13 +846,14 @@ et exécute uniquement les actions validées. Une proposition expire au bout de
   journalise un avertissement et ne traite rien.
 - **Cron et verrou** : le job `email-assistant` (`*/2 * * * *`) acquiert le
   verrou du store avec un propriétaire unique par passage et un TTL de
-  5 minutes, puis traite les confirmations avant les messages entrants. Une
+  30 minutes, puis traite les confirmations avant les messages entrants. Une
   étape en erreur est journalisée sans empêcher l'autre ni la libération du
   verrou en `finally`. Un second passage concurrent est ignoré.
 - **Sécurité** : seuls les expéditeurs de l'allowlist (ou le propriétaire) sont
   traités, les messages du bot et les citations sont ignorés, et aucune action
   n'est lancée sans validation. Les réponses à un tiers sont seulement des
-  brouillons Gmail (`ctx.mail.createReplyDraft`) : aucun envoi direct à un
+  brouillons Gmail (`ctx.mail.createReplyDraft` sans alias `from`, donc depuis
+  le Gmail personnel de Mattia avec sa signature) : aucun envoi direct à un
   tiers en v1. Les actions outils passent par `ctx.tools` sur une liste
   fermée (`reminders.add`, `calendar.create`, `photo.add`,
   `accreditations.scan`) et sont tracées dans le journal d'activité.
