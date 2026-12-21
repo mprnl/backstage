@@ -107,3 +107,19 @@ Depuis la racine du depot :
 ```bash
 bunx vitest run modules/email-assistant/__tests__
 ```
+
+## Même IA que Backstage et webhook
+
+Le module utilise l'agent Backstage complet (`ctx.agent`) : même modèle, même
+prompt système, même mémoire et tous les outils que le chat. Les outils de
+lecture (agenda, mails, mémoire, emploi du temps, web) sont exécutés pendant
+l'analyse ; toute écriture ou action externe est proposée dans le récap et
+exécutée après le `ok` de Mattia. Les réponses à un tiers restent des brouillons
+Gmail.
+
+Pour le temps réel, configurer `pubsubTopic` dans
+`data/email-assistant/config.json` et une souscription push Pub/Sub vers
+`/api/webhooks/gmail` avec OIDC. Le job active `users.watch`, le renouvelle
+avant expiration, et le cron toutes les 2 minutes reste un filet de sécurité.
+Variables optionnelles : `GMAIL_WEBHOOK_AUDIENCE`,
+`GMAIL_WEBHOOK_SERVICE_ACCOUNT`, `GMAIL_WEBHOOK_TOKEN`.

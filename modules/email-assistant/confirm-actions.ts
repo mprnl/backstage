@@ -2,7 +2,6 @@ import type { ModuleContext } from "@backstage/module-kit";
 
 import { errorText } from "./confirm-shared";
 import {
-  ALLOWED_TOOL_NAMES,
   type ActionResult,
   type Proposal,
   type ProposalAction,
@@ -32,7 +31,8 @@ async function executeReplyAction(
   proposal: Proposal,
   action: Extract<ProposalAction, { kind: "reply" }>
 ): Promise<ActionResult> {
-  if (!proposal.sourceMessageId) {
+  const targetMessageId = action.targetMessageId ?? proposal.sourceMessageId;
+  if (!targetMessageId) {
     return {
       status: "failed",
       error: "Message d'origine absent : brouillon de reponse non cree.",
@@ -53,7 +53,7 @@ async function executeReplyAction(
   }
   try {
     const draft = await ctx.mail.createReplyDraft({
-      messageId: proposal.sourceMessageId,
+      messageId: targetMessageId,
       body: action.body,
     });
     return { status: "done", result: draft.draftId };
@@ -69,9 +69,6 @@ async function executeToolAction(
   ctx: ModuleContext,
   action: Extract<ProposalAction, { kind: "tool" }>
 ): Promise<ActionResult> {
-  if (!(ALLOWED_TOOL_NAMES as readonly string[]).includes(action.tool)) {
-    return { status: "failed", error: `Outil non autorise : ${action.tool}` };
-  }
   if (!ctx.tools) {
     return { status: "failed", error: "Outils indisponibles : action non executee." };
   }

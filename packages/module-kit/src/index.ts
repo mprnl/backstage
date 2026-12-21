@@ -15,6 +15,8 @@ export type {
   GmailMessage,
   GmailThread,
   LogLevel,
+  ModuleAgent,
+  ModuleAgentAction,
   ModuleAi,
   ModuleBrief,
   ModuleCalendar,

@@ -231,3 +231,29 @@ export async function fetchGmailMessage(
   );
   return raw ? toGmailMessage(raw) : null;
 }
+
+export interface GmailWatch {
+  readonly historyId: string;
+  readonly expiration: string;
+}
+
+/** Active Gmail watch vers un topic Pub/Sub et rend son expiration ISO. */
+export async function watchGmail(topicName: string): Promise<GmailWatch> {
+  const trimmed = topicName.trim();
+  if (!trimmed) throw new Error("Topic Pub/Sub Gmail manquant");
+  const auth = await getGmailClient();
+  const raw = await googleFetch<{ historyId?: string; expiration?: string }>(
+    auth,
+    `${GMAIL_API}/watch`,
+    {
+      method: "POST",
+      body: JSON.stringify({ topicName: trimmed }),
+    }
+  );
+  const historyId = raw?.historyId?.trim();
+  const expirationMs = Number(raw?.expiration);
+  if (!historyId || !Number.isFinite(expirationMs)) {
+    throw new Error("Reponse Gmail watch invalide");
+  }
+  return { historyId, expiration: new Date(expirationMs).toISOString() };
+}

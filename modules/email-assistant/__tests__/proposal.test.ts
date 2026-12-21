@@ -30,8 +30,31 @@ describe("prompt de proposition", () => {
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("brouillon");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("Ne propose jamais d'envoi direct");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("Ne jamais inventer une disponibilite");
+    expect(PROPOSAL_SYSTEM_PROMPT).toContain("Ne jamais accepter, confirmer ou refuser un rendez-vous");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain("demande a Mattia la reponse a donner");
     expect(PROPOSAL_SYSTEM_PROMPT).toContain(PROPOSAL_JSON_SCHEMA_TEXT);
+  });
+
+  it("injecte l'agenda et impose de verifier les disponibilites", () => {
+    expect(PROPOSAL_SYSTEM_PROMPT).toContain("verifie l'agenda fourni");
+    const prompt = buildProposalPrompt({
+      message: { from: "Jean <jean@example.fr>", subject: "RDV", body: "Dispo demain 10h ?" },
+      calendar: {
+        from: "2026-12-20T12:00:00.000Z",
+        to: "2027-01-04T12:00:00.000Z",
+        events: [
+          {
+            summary: "Concert",
+            start: "2026-12-22T10:00:00.000Z",
+            end: "2026-12-22T11:00:00.000Z",
+            location: "Paris",
+          },
+        ],
+      },
+      now: "2026-12-21T12:00:00.000Z",
+    });
+    expect(prompt).toContain("Agenda de Mattia");
+    expect(prompt).toContain("2026-12-22T10:00:00.000Z -> 2026-12-22T11:00:00.000Z : Concert (Paris)");
   });
 
   it("delimite le mail tiers et neutralise une tentative de balise", () => {

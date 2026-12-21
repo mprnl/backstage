@@ -244,6 +244,7 @@ doit degrader proprement plutot que d'inventer une reponse.
 | `ctx.notify` | notification poussee | pas de canal push |
 | `ctx.mail` | `listThreads`, `getThread`, `getMessage`, `listMessages`, `send`, `sendReply`, `createReplyDraft` | pas de boite connectee |
 | `ctx.tools` | `run(name, input)` : execute un outil du registre et rend `{ status, text }` | hote sans pont d'outils |
+| `ctx.agent` | `run({ prompt, systemContext?, maxIterations? })` : tour d'agent Backstage avec tout le chat (memoire, outils, lectures executees, ecritures proposees) | hote sans agent complet |
 | `ctx.weather` | `current` (observation structuree), `forecast` (lieu, date) | pas de cle meteo |
 | `ctx.github` | `isConfigured`, `repo`, `createIssue`, `listIssues` | pas de jeton GitHub |
 | `ctx.calendar` | `list({ from, to })`, `create`, `update`, `remove` | pas d'agenda connecte |
@@ -279,6 +280,11 @@ que la reponse, et rend `{ draftId, messageId, threadId }`. Un module doit
 verifier la presence de `ctx.mail` avant d'appeler ces methodes.
 
 ### Deleguer a un outil du registre
+
+`ctx.mail.watch(topic)` active un watch Gmail Pub/Sub. `ctx.agent.run` reutilise
+le prompt systeme, la memoire et tous les outils du chat ; les appels d'outils de
+lecture sont executes, les ecritures et effets externes sont seulement rendus
+dans `actions` pour validation par l'appelant.
 
 `ctx.tools.run(name, input)` execute un outil enregistre par son nom (nom
 qualifie ou ancien alias), valide `input` avec son schema Zod et rend

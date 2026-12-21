@@ -118,12 +118,34 @@ Exemple pour les jobs livres (les identifiants viennent des manifestes, et
 */2 * * * * curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" https://VOTRE-DOMAINE/api/cron/email-assistant >/dev/null
 ```
 
-L'assistant mail (`email-assistant`) depend en plus de trois elements hors
+L'assistant mail (`email-assistant`) depend en plus de quatre elements hors
 depot : l'alias Gmail « Envoyer des mails en tant que » `backstage@mprnl.fr`
 verifie, une redirection cPanel de `backstage@mprnl.fr` vers le Gmail de Mattia
 avec un libelle, et une reconnexion OAuth Google pour le scope
 `gmail.settings.readonly`. Sans configuration dans
 `data/email-assistant/config.json`, le job ne fait rien.
+
+### Webhook Gmail Pub/Sub (temps reel)
+
+Le cron reste actif comme filet de securite. Pour recevoir les mails en
+quelques secondes :
+
+1. Creer un topic Pub/Sub `projects/<projet>/topics/gmail-backstage`.
+2. Donner au compte de service Gmail `gmail-api-push@system.gserviceaccount.com`
+   le role `Pub/Sub Publisher` sur ce topic.
+3. Creer une souscription push vers
+   `https://VOTRE-DOMAINE/api/webhooks/gmail` avec authentification OIDC et un
+   compte de service dedie, audience egale a l'URL du webhook.
+4. Renseigner dans `data/email-assistant/config.json` :
+   `"pubsubTopic": "projects/<projet>/topics/gmail-backstage"`.
+5. Optionnel dans `.env` : `GMAIL_WEBHOOK_AUDIENCE`, `GMAIL_WEBHOOK_SERVICE_ACCOUNT`
+   pour verifier le compte de service, ou `GMAIL_WEBHOOK_TOKEN` pour un test
+   manuel. Sans audience configuree, l'URL du webhook est utilisee.
+
+Au premier passage du cron (ou immediatement apres avoir renseigne le topic),
+le job appelle `users.watch` et le renouvelle tous les jours des qu'il reste
+moins de 24 h. Un webhook peut etre envoye plusieurs fois : le verrou et
+l'idempotence du job evite tout doublon.
 
 Les routes sont en `POST` uniquement : sans `-X POST`, cPanel recoit un `405`.
 `-fsS` fait echouer le cron sur une reponse HTTP en erreur au lieu de la masquer.

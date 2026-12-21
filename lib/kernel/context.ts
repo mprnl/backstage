@@ -15,6 +15,7 @@ import {
   sendGmailMessage,
   sendGmailReply,
   updateGoogleCalendarEvent,
+  watchGmail,
   type GmailSendOptions,
 } from "@/lib/google-actions";
 import {
@@ -29,6 +30,7 @@ import { fetchPageMeta, isSafeFetchUrl, safeFetchText, webSearch } from "@/lib/w
 import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
+import { getModuleAgentRunner } from "./agent-runner";
 import { getModuleToolRunner } from "./tool-runner";
 
 function mailSendOptions(
@@ -157,6 +159,7 @@ export function createModuleContext(
           ? createGmailReplyDraft(messageId, body, opts)
           : createGmailReplyDraft(messageId, body);
       },
+      watch: (topicName) => watchGmail(topicName),
     },
     tools: {
       // Aucun import du pont ici : il importerait le registre, qui remonte au
@@ -170,6 +173,15 @@ export function createModuleContext(
           };
         }
         return runner(name, input);
+      },
+    },
+    agent: {
+      run: async (agentInput) => {
+        const runner = getModuleAgentRunner();
+        if (!runner) {
+          throw new Error("Agent Backstage indisponible.");
+        }
+        return runner(agentInput);
       },
     },
     calendar: {

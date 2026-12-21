@@ -78,7 +78,15 @@ export function parseCommand(body: string): ParsedCommand {
   const cleaned = raw.replace(/\s+/g, " ").trim();
   if (!cleaned) return { kind: "empty" };
 
-  const key = stripDiacritics(cleaned)
+  // Gmail ajoute la signature de Mattia sous la reponse : une commande courte
+  // (ok, ok 1, annule, confirme) est sur la premiere ligne non vide, le reste
+  // etant la signature. On analyse donc la commande sur cette premiere ligne.
+  const firstLine =
+    raw
+      .split("\n")
+      .map((line) => line.trim())
+      .find((line) => line.length > 0) ?? cleaned;
+  const key = stripDiacritics(firstLine)
     .toLowerCase()
     .replace(/[\s.!?,;:…]+$/u, "")
     .trim();

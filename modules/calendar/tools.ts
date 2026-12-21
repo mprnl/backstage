@@ -118,14 +118,31 @@ export const searchCalendarEventsTool = defineTool({
     const events = await ctx.calendar.list({ from: timeMin, to: timeMax });
     if (events.length === 0) return toolEmpty("Aucun evenement trouve dans le calendrier.");
 
+    const timeFormat = new Intl.DateTimeFormat("fr-FR", {
+      timeZone: "Europe/Paris",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     return toolOk(
       events
-        .map(
-          (event) =>
-            `- ${event.summary} le ${new Date(event.start).toLocaleDateString("fr-FR")}${
-              event.location ? ` (${event.location})` : ""
-            }`
-        )
+        .map((event) => {
+          const start = new Date(event.start);
+          const end = new Date(event.end);
+          const startValid = !Number.isNaN(start.getTime());
+          const endValid = !Number.isNaN(end.getTime());
+          const when =
+            /^\d{4}-\d{2}-\d{2}$/.test(event.start)
+              ? `le ${event.start} (journee entiere)`
+              : startValid
+                ? `le ${timeFormat.format(start)}${endValid ? ` -> ${timeFormat.format(end)}` : ""}`
+                : `le ${event.start}`;
+          return `- ${event.summary} ${when}${
+            event.location ? ` (${event.location})` : ""
+          }`;
+        })
         .join("\n")
     );
   },

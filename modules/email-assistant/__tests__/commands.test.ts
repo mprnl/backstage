@@ -86,6 +86,24 @@ describe("parseCommand", () => {
     });
   });
 
+  it("reconnait une commande suivie de la signature Gmail de Mattia", () => {
+    const signature = [
+      "",
+      "*Mattia PARRINELLO*",
+      "*Photographe Live & Concert | www.mprnl.fr <http://www.mprnl.fr>*",
+      "",
+      "Le lun. 21 déc. 2026, 15:58, <backstage@mprnl.fr> a écrit :",
+      "> Recapitulatif de la proposition",
+      "> ok",
+    ].join("\n");
+    expect(parseCommand(`OK 1\r\n${signature}`)).toEqual({
+      kind: "validate",
+      actionIds: [1],
+    });
+    expect(parseCommand(`ok\n${signature}`)).toEqual({ kind: "validate" });
+    expect(parseCommand(`annule\n${signature}`)).toEqual({ kind: "cancel" });
+  });
+
   it("ignore les citations et l'historique apres le texte neuf", () => {
     const quoted = [
       "ok",

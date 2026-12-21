@@ -18,6 +18,7 @@ vi.mock("@/lib/kernel/context", () => ({
 
 const mockServerLog = vi.fn();
 vi.mock("@/lib/logger", () => ({ serverLog: mockServerLog }));
+vi.mock("@/lib/kernel/runtime", () => ({ initializeKernelRuntime: vi.fn() }));
 
 const { POST } = await import("@/app/api/cron/[job]/route");
 const { GET } = await import("@/app/api/cron/route");

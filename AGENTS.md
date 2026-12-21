@@ -38,7 +38,7 @@ Ce fichier ne garde que les règles qui font casser le build ou la prod.
    place.
 8. **Aucun module n'importe le noyau.** Un fichier de `modules/*` ne peut pas
    importer `@/lib/*`, `@/app/*` ni `@/components/*` : il consomme une capacité
-   du kit (`ctx.ai`, `ctx.net`, `ctx.notify`, `ctx.mail`, `ctx.tools`,
+   du kit (`ctx.ai`, `ctx.agent`, `ctx.net`, `ctx.notify`, `ctx.mail`, `ctx.tools`,
    `ctx.weather`, `ctx.github`, `ctx.calendar`, `ctx.web`, `ctx.brief`,
    `ctx.activity`) ou
    demande une capacité au contrat. La règle `modules-sans-noyau` de
@@ -283,7 +283,9 @@ Toujours importer depuis `@/lib/types`.
 ## Sécurité
 
 - `proxy.ts` (runtime Node) utilise `lib/session-edge.ts`. Sans session :
-  `401 JSON` pour `/api/*`, `redirect("/login")` sinon.
+  `401 JSON` pour `/api/*`, `redirect("/login")` sinon. Exception publique
+  verifiee applicativement : `POST /api/webhooks/gmail` (OIDC Google ou jeton
+  partage configure).
 - Dans les Server Actions, importer `lib/session.ts` (jamais `session-core` ni
   `session-edge`).
 - Routes sensibles (`/api/chat/confirm`, `/api/chat/stop`, `/install.sh`,

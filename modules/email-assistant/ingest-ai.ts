@@ -3,6 +3,8 @@ import type {
   ModuleContext,
 } from "@backstage/module-kit";
 
+import { requestAgentProposal } from "./agent-proposal";
+import { loadCalendarContext } from "./calendar-context";
 import type { SourceResolution } from "./ingest-source";
 import {
   buildProposalPrompt,
@@ -32,12 +34,37 @@ export async function requestProposal(
   previous: Proposal | undefined,
   now: Date
 ): Promise<AiOutcome> {
+  const { source, headers } = resolution;
+  if (ctx.agent) {
+    return requestAgentProposal(ctx, {
+      message: {
+        from: source.sourceFrom ?? message.from,
+        subject: source.sourceSubject ?? message.subject,
+        date: headers.date ?? message.date,
+        body: message.body,
+      },
+      ...(instruction ? { instruction } : {}),
+      ...(source.sourceMessageId ? { sourceMessageId: source.sourceMessageId } : {}),
+      ownerAddress: config.ownerAddress,
+      now,
+      ...(previous
+        ? {
+            previous: {
+              id: previous.id,
+              summary: previous.summary,
+              actions: previous.actions,
+              status: previous.status,
+            },
+          }
+        : {}),
+    });
+  }
+
   const ai = ctx.ai;
   if (!ai) {
     return { ok: false, error: "Fournisseur IA absent" };
   }
-
-  const { source, headers } = resolution;
+  const calendar = await loadCalendarContext(ctx, now);
   const prompt = buildProposalPrompt({
     message: {
       from: source.sourceFrom ?? message.from,
@@ -58,6 +85,7 @@ export async function requestProposal(
       : {}),
     now,
     ownerAddress: config.ownerAddress,
+    ...(calendar ? { calendar } : {}),
   });
 
   let raw: string;

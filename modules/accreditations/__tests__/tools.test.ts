@@ -12,6 +12,7 @@ const mail = {
   sendReply: vi.fn(),
   send: vi.fn(),
   createReplyDraft: vi.fn(),
+  watch: vi.fn(),
 };
 const service = {
   getAccreditations: vi.fn(),

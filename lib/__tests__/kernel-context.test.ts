@@ -11,6 +11,7 @@ const googleActions = {
   fetchGmailMessage: vi.fn(),
   sendGmailMessage: vi.fn(),
   sendGmailReply: vi.fn(),
+  watchGmail: vi.fn(),
 };
 const push = { sendPushToAll: vi.fn() };
 

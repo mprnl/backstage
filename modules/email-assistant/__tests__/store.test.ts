@@ -53,6 +53,7 @@ describe("store email-assistant", () => {
         allowedAddresses: ["a@b.fr"],
         ownerAddress: "mattia@mprnl.fr",
         botAddress: "bot@mprnl.fr",
+        pubsubTopic: "",
         gmailQuery: "to:bot@mprnl.fr",
       });
       const updated = await loadConfig();

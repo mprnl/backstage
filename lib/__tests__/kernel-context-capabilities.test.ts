@@ -26,6 +26,7 @@ const google = {
   sendGmailMessage: vi.fn(),
   sendGmailReply: vi.fn(),
   updateGoogleCalendarEvent: vi.fn(),
+  watchGmail: vi.fn(),
 };
 const github = {
   createGithubIssue: vi.fn(),

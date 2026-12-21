@@ -103,6 +103,7 @@ describe("createTestContext", () => {
       sendReply: async () => "",
       send: async () => "",
       createReplyDraft: async () => ({ draftId: "", messageId: "", threadId: "" }),
+      watch: async () => ({ historyId: "h1", expiration: "2026-12-28T00:00:00.000Z" }),
     };
     const ctx = createTestContext({ mail });
     expect(ctx.mail).toBe(mail);

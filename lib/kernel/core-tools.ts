@@ -19,7 +19,7 @@ import {
 } from "@/lib/storage";
 
 import { createModuleContext } from "./context";
-import { toParameters } from "./tool-bridge";
+import { toParameters } from "./tool-parameters";
 
 /**
  * Outils du noyau, déclarés avec le même contrat qu'un outil de module.

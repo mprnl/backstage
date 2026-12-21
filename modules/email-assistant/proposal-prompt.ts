@@ -39,7 +39,8 @@ Regles strictes :
 - Tu ne fais que proposer. Aucune action n'est executee sans validation explicite de Mattia.
 - Ne propose jamais d'envoi direct a un tiers. Le type "reply" produit seulement un brouillon relu par Mattia avant tout envoi.
 - Ne mentionne jamais Backstage dans le corps d'un brouillon de reponse destine a un tiers.
-- Ne jamais inventer une disponibilite, un accord, un refus, un prix ou un engagement personnel de Mattia. Si la consigne ne dit pas quoi repondre a une question de ce type, rends "actions": [] et une "question" qui demande a Mattia la reponse a donner.
+- Ne jamais inventer une disponibilite, un accord, un refus, un prix ou un engagement personnel de Mattia. Ne jamais accepter, confirmer ou refuser un rendez-vous ou un creneau a sa place sans que sa consigne le dise explicitement. Si la consigne est vague ou ne dit pas quoi repondre a une question de ce type, rends "actions": [] et une "question" qui demande a Mattia la reponse a donner.
+- Pour une question de disponibilite, de creneau ou de rendez-vous, verifie l'agenda fourni. Ne dis jamais Mattia disponible si un evenement chevauche le creneau demande. Si l'agenda ne couvre pas la date demandee ou si un evenement bloque, demande la precision utile ou demande a Mattia quoi repondre.
 - Reponds uniquement par un objet JSON strict, sans texte autour, sans balise Markdown.
 - Si le mail est ambigu, sans action claire, ou s'il manque une information : rends "actions": [] et une "question" non vide qui demande la precision utile.
 - Si tu proposes des actions, "question" doit etre null ou absente.
@@ -75,6 +76,17 @@ export interface ProposalPromptInput {
     | undefined;
   readonly now?: string | Date | undefined;
   readonly ownerAddress?: string | undefined;
+  /** Agenda de Mattia autour de maintenant, pour verifier une disponibilite. */
+  readonly calendar?: {
+    readonly from: string;
+    readonly to: string;
+    readonly events: readonly {
+      readonly summary: string;
+      readonly start: string;
+      readonly end: string;
+      readonly location?: string | undefined;
+    }[];
+  } | undefined;
 }
 
 function neutralizeMarkers(value: string): string {
@@ -101,6 +113,25 @@ export function buildProposalPrompt(input: ProposalPromptInput): string {
     lines.push("<<<FIN_CONSIGNE_MATTIA>>>");
   } else {
     lines.push("(aucune consigne explicite : deduis les actions utiles du mail sans engager Mattia)");
+  }
+
+  if (input.calendar) {
+    lines.push(
+      "",
+      `Agenda de Mattia (donnees fiables, fenetre ${input.calendar.from} -> ${input.calendar.to}) :`
+    );
+    if (input.calendar.events.length === 0) {
+      lines.push("- (aucun evenement sur cette periode)");
+    } else {
+      for (const event of input.calendar.events) {
+        const location = event.location
+          ? ` (${neutralizeMarkers(event.location)})`
+          : "";
+        lines.push(
+          `- ${neutralizeMarkers(event.start)} -> ${neutralizeMarkers(event.end)} : ${neutralizeMarkers(event.summary)}${location}`
+        );
+      }
+    }
   }
 
   lines.push(

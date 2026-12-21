@@ -19,12 +19,13 @@ export interface DraftReplyAction {
   readonly kind: "reply";
   readonly label: string;
   readonly body: string;
+  readonly targetMessageId?: string;
 }
 
 export interface DraftToolAction {
   readonly kind: "tool";
   readonly label: string;
-  readonly tool: ToolName;
+  readonly tool: string;
   readonly input: Record<string, unknown>;
 }
 
@@ -89,6 +90,7 @@ export function numberActions(actions: readonly DraftAction[]): ProposalAction[]
         kind: "reply",
         label: action.label,
         body: action.body,
+        ...(action.targetMessageId ? { targetMessageId: action.targetMessageId } : {}),
       };
       return reply;
     }

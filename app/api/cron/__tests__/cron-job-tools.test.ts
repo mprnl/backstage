@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { z } from "zod";
 
-const registry = { job: vi.fn(), tool: vi.fn(), jobs: [] };
+const registry = { job: vi.fn(), tool: vi.fn(), jobs: [], tools: [] };
 const storage = { logActivity: vi.fn() };
 const web = {
   fetchPageMeta: vi.fn(),

@@ -1,8 +1,8 @@
-import { z } from "zod";
-
 import type { UnifiedTool } from "@/lib/ai-providers";
 import { normalizeToolName } from "@/lib/chat-tool-aliases";
 
+import { resolveCoreTool, runCoreTool } from "./core-tools";
+import { toParameters } from "./tool-parameters";
 import { createModuleContext } from "./context";
 import { registry } from "./registry";
 import type { RegisteredTool } from "./registry-core";
@@ -16,6 +16,8 @@ import { setModuleToolRunner } from "./tool-runner";
  * modèle, et il exécute celui que le modèle a choisi. Ajouter un outil à un
  * module n'édite donc aucun fichier du noyau.
  */
+export { toParameters } from "./tool-parameters";
+
 export interface ModuleToolRun {
   readonly status: "ok" | "error" | "empty";
   readonly text: string;
@@ -43,14 +45,6 @@ export function isModuleTool(name: string): boolean {
   return resolveModuleTool(name) !== undefined;
 }
 
-/** Schéma Zod d'un outil converti en JSON Schema pour le modèle. */
-export function toParameters(schema: z.ZodType): Record<string, unknown> {
-  const json = z.toJSONSchema(schema) as Record<string, unknown>;
-  // `$schema` n'est pas une contrainte d'arguments : certains providers le
-  // rejettent ou l'exposent au modèle comme un champ attendu.
-  delete json.$schema;
-  return json;
-}
 
 /**
  * Valide les arguments avec le schéma du module, puis exécute l'outil.
@@ -98,13 +92,30 @@ export async function runToolDirect(
   input: unknown
 ): Promise<ModuleToolRun> {
   const tool = resolveModuleTool(name);
-  if (!tool) {
+  if (tool) return runModuleTool(tool, input);
+  const coreTool = resolveCoreTool(normalizeToolName(name));
+  if (!coreTool) {
     return {
       status: "error",
       text: `Erreur : outil inconnu (${name}).`,
     };
   }
-  return runModuleTool(tool, input);
+  const parsed = coreTool.params.safeParse(input);
+  if (!parsed.success) {
+    return {
+      status: "error",
+      text: `Erreur : ${parsed.error.issues[0]?.message ?? "arguments invalides"}`,
+    };
+  }
+  try {
+    const output = await runCoreTool(coreTool, parsed.data as Record<string, unknown>);
+    return { status: output.status, text: output.text };
+  } catch (error) {
+    return {
+      status: "error",
+      text: `Erreur : ${error instanceof Error ? error.message : String(error)}`,
+    };
+  }
 }
 
 /**
