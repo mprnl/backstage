@@ -242,7 +242,8 @@ doit degrader proprement plutot que d'inventer une reponse.
 | `ctx.ai` | `complete`, `json` | pas de fournisseur IA |
 | `ctx.net` | `isSafeUrl`, `fetchText` (anti-SSRF) | pas d'acces reseau |
 | `ctx.notify` | notification poussee | pas de canal push |
-| `ctx.mail` | `listThreads`, `getThread`, `getMessage` | pas de boite connectee |
+| `ctx.mail` | `listThreads`, `getThread`, `getMessage`, `listMessages`, `send`, `sendReply`, `createReplyDraft` | pas de boite connectee |
+| `ctx.tools` | `run(name, input)` : execute un outil du registre et rend `{ status, text }` | hote sans pont d'outils |
 | `ctx.weather` | `current` (observation structuree), `forecast` (lieu, date) | pas de cle meteo |
 | `ctx.github` | `isConfigured`, `repo`, `createIssue`, `listIssues` | pas de jeton GitHub |
 | `ctx.calendar` | `list({ from, to })`, `create`, `update`, `remove` | pas d'agenda connecte |
@@ -251,6 +252,47 @@ doit degrader proprement plutot que d'inventer une reponse.
 
 Une capacite absente se teste en laissant le champ vide dans `createTestContext`,
 puis en verifiant que le module rend une erreur honnete au lieu de lever.
+
+### Envoyer, repondre et preparer un brouillon de mail
+
+`ctx.mail.send` et `ctx.mail.sendReply` acceptent les memes options d'envoi :
+`from` choisit un alias verifie du compte Gmail, `signature: false` omet la
+signature active (elle est ajoutee par defaut, sans doublon). Les appels sans
+options restent valables.
+
+```ts
+const sentId = await ctx.mail.send({
+  to: "presse@salle.fr",
+  subject: "Accreditation",
+  body: "Bonjour, votre demande est acceptee.",
+  from: "contact@rapstar.fr",
+});
+
+await ctx.mail.sendReply(messageId, "Merci, je reviens vers vous.", {
+  signature: false,
+});
+```
+
+`ctx.mail.createReplyDraft({ messageId, body, from })` cree un brouillon dans
+le fil du message sans l'envoyer, avec les memes en-tetes et la meme signature
+que la reponse, et rend `{ draftId, messageId, threadId }`. Un module doit
+verifier la presence de `ctx.mail` avant d'appeler ces methodes.
+
+### Deleguer a un outil du registre
+
+`ctx.tools.run(name, input)` execute un outil enregistre par son nom (nom
+qualifie ou ancien alias), valide `input` avec son schema Zod et rend
+`{ status, text }` avec le statut du module (`ok`, `error` ou `empty`). Un nom
+inconnu ou des arguments invalides rendent `status: "error"` avec un texte
+francais, sans lever. Ce pont ne passe pas par la confirmation du chat : le
+flux appelant porte sa propre confirmation avant de declencher l'outil.
+
+```ts
+const result = await ctx.tools?.run("reminders.list", {});
+if (result?.status === "error") {
+  return toolError(result.text);
+}
+```
 
 ---
 
