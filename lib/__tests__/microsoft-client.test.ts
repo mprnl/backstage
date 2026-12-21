@@ -9,6 +9,9 @@ const mockReadFile: Mock = vi.fn();
 vi.mock("fs", () => ({
   promises: {
     mkdir: vi.fn().mockResolvedValue(undefined),
+    open: vi.fn(async () => ({ writeFile: vi.fn().mockResolvedValue(undefined), close: vi.fn().mockResolvedValue(undefined) })),
+    unlink: vi.fn().mockResolvedValue(undefined),
+    stat: vi.fn(async () => ({ mtimeMs: Date.now() })),
     readFile: (...args: unknown[]) => mockReadFile(...args),
     writeFile: vi.fn().mockResolvedValue(undefined),
     rename: vi.fn().mockResolvedValue(undefined),

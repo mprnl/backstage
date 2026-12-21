@@ -46,6 +46,48 @@ async function ensureDir(dir: string) {
 
 const fileLocks = new Map<string, Promise<void>>();
 
+const FS_LOCK_STALE_MS = 30_000;
+const FS_LOCK_TIMEOUT_MS = 15_000;
+
+async function acquireFileSystemLock(filename: string): Promise<() => Promise<void>> {
+  const lockPath = dataFile(`${filename}.lock`);
+  await ensureDir(path.dirname(lockPath));
+  const deadline = Date.now() + FS_LOCK_TIMEOUT_MS;
+
+  while (true) {
+    try {
+      const handle = await fs.open(lockPath, "wx");
+      try {
+        await handle.writeFile(`${process.pid} ${new Date().toISOString()}`);
+      } finally {
+        await handle.close();
+      }
+      return async () => {
+        try {
+          await fs.unlink(lockPath);
+        } catch {
+          // Le verrou a deja ete libere ou supprime.
+        }
+      };
+    } catch (err) {
+      if ((err as { code?: string }).code !== "EEXIST") throw err;
+      try {
+        const stat = await fs.stat(lockPath);
+        if (Date.now() - stat.mtimeMs > FS_LOCK_STALE_MS) {
+          await fs.unlink(lockPath).catch(() => undefined);
+          continue;
+        }
+      } catch {
+        // Le verrou vient d'etre libere entre-temps.
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`Verrou de fichier indisponible pour ${filename}`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10 + Math.floor(Math.random() * 20)));
+    }
+  }
+}
+
 async function withFileLock<T>(filename: string, fn: () => Promise<T>): Promise<T> {
   const previous = fileLocks.get(filename);
   let release!: () => void;
@@ -65,9 +107,12 @@ async function withFileLock<T>(filename: string, fn: () => Promise<T>): Promise<
     }
   }
 
+  let releaseFsLock: (() => Promise<void>) | null = null;
   try {
+    releaseFsLock = await acquireFileSystemLock(filename);
     return await fn();
   } finally {
+    if (releaseFsLock) await releaseFsLock();
     release();
     if (fileLocks.get(filename) === next) {
       fileLocks.delete(filename);
