@@ -29,8 +29,8 @@ export async function register() {
       );
     }
 
-    const { initializeModuleTools } = await import("./lib/kernel/tool-bridge");
-    initializeModuleTools();
+    const { initializeKernelRuntime } = await import("./lib/kernel/runtime");
+    initializeKernelRuntime();
 
     const { registry } = await import("./lib/kernel/registry");
     const { startScheduler } = await import("./lib/notification-scheduler");

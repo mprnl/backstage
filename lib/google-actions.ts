@@ -8,6 +8,7 @@ export {
   fetchGmailThreads,
   fetchGmailThread,
   fetchGmailMessage,
+  watchGmail,
 } from "./gmail-read";
 export {
   sendGmailReply,

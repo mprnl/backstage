@@ -144,6 +144,14 @@ export interface ModuleMail {
     readonly body: string;
     readonly from?: string;
   }) => Promise<{ draftId: string; messageId: string; threadId: string }>;
+  /**
+   * Active Gmail watch vers un topic Pub/Sub, pour les notifications push.
+   * Rend l'identifiant d'historique et la date d'expiration ISO du watch.
+   */
+  readonly watch: (topicName: string) => Promise<{
+    readonly historyId: string;
+    readonly expiration: string;
+  }>;
 }
 
 /**
@@ -159,6 +167,31 @@ export interface ModuleTools {
     name: string,
     input: unknown
   ) => Promise<{ readonly status: "ok" | "error" | "empty"; readonly text: string }>;
+}
+
+/** Action a effet de bord proposee par l'agent Backstage, en attente de validation. */
+export interface ModuleAgentAction {
+  readonly name: string;
+  readonly arguments: Record<string, unknown>;
+  readonly argumentsJson: string;
+  readonly label: string;
+}
+
+/**
+ * Agent conversationnel Backstage : meme modele, meme prompt systeme, meme
+ * memoire et tous les outils du chat. Les outils de lecture sont executes
+ * pendant l'analyse ; les ecritures et actions externes sont rendues comme
+ * propositions a valider par l'appelant, jamais executees directement.
+ */
+export interface ModuleAgent {
+  readonly run: (input: {
+    readonly prompt: string;
+    readonly systemContext?: string;
+    readonly maxIterations?: number;
+  }) => Promise<{
+    readonly text: string;
+    readonly actions: readonly ModuleAgentAction[];
+  }>;
 }
 
 /** Résultat de métadonnées d'une page. */
@@ -361,6 +394,8 @@ export interface ModuleContext {
   readonly mail?: ModuleMail;
   /** Outils du registre, même règle d'optionalité que `ai`. */
   readonly tools?: ModuleTools;
+  /** Agent Backstage complet, même règle d'optionalité que `ai`. */
+  readonly agent?: ModuleAgent;
   /** Météo, même règle d'optionalité que `ai`. */
   readonly weather?: ModuleWeather;
   /** Issues GitHub, même règle d'optionalité que `ai`. */

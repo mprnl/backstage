@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { isAuthorizedCron } from "@/lib/cron-auth";
 import { createModuleContext } from "@/lib/kernel/context";
 import { registry } from "@/lib/kernel/registry";
-import { initializeModuleTools } from "@/lib/kernel/tool-bridge";
+import { initializeKernelRuntime } from "@/lib/kernel/runtime";
 import { serverLog } from "@/lib/logger";
 
 /**
@@ -29,7 +29,7 @@ export async function POST(
 
   try {
     // Un process cron frais n'a pas forcement charge le pont de chat.
-    initializeModuleTools();
+    initializeKernelRuntime();
     await entry.job.handler(createModuleContext(entry.moduleId));
     return NextResponse.json({ success: true });
   } catch (err) {

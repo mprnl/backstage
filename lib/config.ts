@@ -113,6 +113,11 @@ const configSchema = z.object({
   CRON_SECRET: optional,
   CRON_BASE_URL: optional,
 
+  // ---- Webhook Gmail Pub/Sub ------------------------------------------
+  GMAIL_WEBHOOK_AUDIENCE: optional,
+  GMAIL_WEBHOOK_SERVICE_ACCOUNT: optional,
+  GMAIL_WEBHOOK_TOKEN: optional,
+
   // ---- Serveur (lu par l'installeur et Next, expose pour les scripts) --
   PORT: optionalInt,
 });
