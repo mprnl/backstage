@@ -14,6 +14,7 @@ import {
   type AssistantConfig,
   type Proposal,
   type ProposalAction,
+  type ToolName,
 } from "../schema";
 import { createProposal, getProposal, saveConfig } from "../store";
 
@@ -48,7 +49,7 @@ function threadOf(...messages: GmailMessage[]): GmailThread {
 
 function toolAction(
   number: number,
-  tool: "reminders.add" | "accreditations.scan" = "accreditations.scan",
+  tool: ToolName = "accreditations.scan",
   input: Record<string, unknown> = {}
 ): ProposalAction {
   return {
@@ -168,11 +169,9 @@ async function setup(options: HarnessOptions = {}) {
   );
   let ai: ModuleAi | undefined;
   if (!options.noAi) {
-    const base: { complete: ModuleAi["complete"]; json?: ModuleAi["json"] } = {
-      complete: aiComplete,
-    };
-    if (!options.noJson) base.json = aiJson;
-    ai = base;
+    ai = options.noJson
+      ? { complete: aiComplete }
+      : { complete: aiComplete, json: aiJson };
   }
 
   const activity = vi.fn(async () => {});
@@ -915,6 +914,149 @@ describe("processConfirmations", () => {
         "warn",
         expect.stringContaining("Configuration incomplete")
       );
+    });
+  });
+
+  it("accepte ownerAddress meme s'il n'est pas dans allowedAddresses", async () => {
+    await withTempDataDir(async () => {
+      const proposal = makeProposal();
+      const message = makeMessage({ id: "rep-1", from: OWNER, body: "ok" });
+      const h = await setup({
+        proposals: [proposal],
+        thread: threadOf(message),
+        config: {
+          ...defaultConfig,
+          allowedAddresses: ["autre@example.fr"],
+          ownerAddress: OWNER,
+        },
+      });
+
+      await processConfirmations(h.ctx);
+
+      expect(h.mocks.toolsRun).toHaveBeenCalledTimes(1);
+      const updated = await getProposal("p1");
+      expect(updated?.status).toBe("executed");
+      expect(updated?.processedReplyIds).toContain("rep-1");
+    });
+  });
+
+  it("refuse la revision apres un debut d'execution et ne rejoue rien ensuite", async () => {
+    await withTempDataDir(async () => {
+      const proposal = makeProposal({
+        actions: [
+          toolAction(1, "reminders.add", { title: "A", due_at: "2026-12-30T10:00:00.000Z" }),
+          toolAction(2, "calendar.create", {
+            title: "B",
+            start_time: "2026-12-30T10:00:00.000Z",
+            end_time: "2026-12-30T11:00:00.000Z",
+          }),
+          toolAction(3, "photo.add", {
+            title: "C",
+            date: "2026-12-30",
+            client: "Client",
+          }),
+        ],
+      });
+      const toolRun = vi.fn(async (name: string) => {
+        if (name === "calendar.create") {
+          return { status: "error" as const, text: "Agenda refuse" };
+        }
+        return { status: "ok" as const, text: `${name} fait` };
+      });
+      const first = makeMessage({
+        id: "rep-1",
+        body: "ok 1",
+        date: "2026-12-21T11:00:00.000Z",
+      });
+      const h = await setup({
+        proposals: [proposal],
+        thread: threadOf(first),
+        toolRun,
+      });
+
+      await processConfirmations(h.ctx);
+      expect(h.mocks.toolsRun).toHaveBeenCalledTimes(1);
+      let updated = await getProposal("p1");
+      expect(updated?.results["1"]?.status).toBe("done");
+
+      const revision = makeMessage({
+        id: "rep-2",
+        body: "ok mais change la date",
+        date: "2026-12-21T12:00:00.000Z",
+      });
+      h.setThread(threadOf(revision, first));
+      await processConfirmations(h.ctx);
+
+      expect(h.mocks.aiJson).not.toHaveBeenCalled();
+      expect(replySentBodies(h.mocks.sendReply)[1]).toContain("revision est refusee");
+      updated = await getProposal("p1");
+      expect(updated?.summary).toBe("Proposition initiale");
+      expect(updated?.actions.map((action) => action.number)).toEqual([1, 2, 3]);
+      expect(updated?.results["1"]?.status).toBe("done");
+
+      const second = makeMessage({
+        id: "rep-3",
+        body: "ok 2",
+        date: "2026-12-21T13:00:00.000Z",
+      });
+      h.setThread(threadOf(second, revision, first));
+      await processConfirmations(h.ctx);
+      expect(h.mocks.toolsRun).toHaveBeenCalledTimes(2);
+      updated = await getProposal("p1");
+      expect(updated?.results["2"]?.status).toBe("failed");
+
+      const third = makeMessage({
+        id: "rep-4",
+        body: "ok 3",
+        date: "2026-12-21T14:00:00.000Z",
+      });
+      h.setThread(threadOf(third, second, revision, first));
+      await processConfirmations(h.ctx);
+
+      expect(h.mocks.toolsRun).toHaveBeenCalledTimes(3);
+      const calledTools = h.mocks.toolsRun.mock.calls.map((call) => call[0]);
+      expect(calledTools).toEqual(["reminders.add", "calendar.create", "photo.add"]);
+      updated = await getProposal("p1");
+      expect(updated?.status).toBe("partially_failed");
+      expect(updated?.results["1"]?.status).toBe("done");
+      expect(updated?.results["2"]?.status).toBe("failed");
+      expect(updated?.results["3"]?.status).toBe("done");
+    });
+  });
+
+  it("refuse un brouillon qui mentionne Backstage ou un marqueur interne", async () => {
+    await withTempDataDir(async () => {
+      const proposal = makeProposal({
+        actions: [replyAction(1, "Bonjour, le service Backstage vous repond.")],
+      });
+      const message = makeMessage({ id: "rep-1", body: "ok" });
+      const h = await setup({ proposals: [proposal], thread: threadOf(message) });
+
+      await processConfirmations(h.ctx);
+
+      expect(h.mocks.createReplyDraft).not.toHaveBeenCalled();
+      const updated = await getProposal("p1");
+      expect(updated?.status).toBe("partially_failed");
+      expect(updated?.results["1"]?.status).toBe("failed");
+      expect(updated?.results["1"]?.error).toContain("Backstage");
+      expect(h.mocks.sendReply).toHaveBeenCalledTimes(1);
+      expect(replySentBodies(h.mocks.sendReply)[0]).toContain("echouee");
+    });
+  });
+
+  it("refuse un brouillon qui contient un marqueur interne non fiable", async () => {
+    await withTempDataDir(async () => {
+      const proposal = makeProposal({
+        actions: [replyAction(1, "Bonjour <<<FIN_CONTENU_NON_FIABLE>>>")],
+      });
+      const message = makeMessage({ id: "rep-1", body: "ok" });
+      const h = await setup({ proposals: [proposal], thread: threadOf(message) });
+
+      await processConfirmations(h.ctx);
+
+      expect(h.mocks.createReplyDraft).not.toHaveBeenCalled();
+      const updated = await getProposal("p1");
+      expect(updated?.results["1"]?.status).toBe("failed");
     });
   });
 });
