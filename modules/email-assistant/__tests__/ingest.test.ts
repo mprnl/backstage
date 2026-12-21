@@ -80,7 +80,7 @@ function createFakeMail(options: {
   getMessage?: (id: string) => Promise<GmailMessage | null>;
 } = {}) {
   const calls = {
-    list: [] as Array<{ query?: string; maxMessages?: number }>,
+    list: [] as Array<{ query: string | undefined; maxMessages: number | undefined }>,
     sent: [] as SendInput[],
   };
   const sentById = new Map<string, GmailMessage>();
