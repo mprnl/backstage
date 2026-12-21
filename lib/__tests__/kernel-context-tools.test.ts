@@ -53,6 +53,7 @@ vi.mock("@/lib/push-dispatch", () => push);
 vi.mock("@/lib/weather", () => weather);
 
 const { createModuleContext } = await import("@/lib/kernel/context");
+await import("@/lib/kernel/tool-bridge");
 
 const definition = {
   name: "echo",

@@ -6,6 +6,7 @@ import { normalizeToolName } from "@/lib/chat-tool-aliases";
 import { createModuleContext } from "./context";
 import { registry } from "./registry";
 import type { RegisteredTool } from "./registry-core";
+import { setModuleToolRunner } from "./tool-runner";
 
 /**
  * Pont entre le noyau de chat et les outils des modules.
@@ -105,3 +106,7 @@ export async function runToolDirect(
   }
   return runModuleTool(tool, input);
 }
+
+// Le pont s'enregistre aupres du contexte sans que celui-ci l'importe : c'est
+// ce sens unique qui garde le graphe sans cycle avec le registre.
+setModuleToolRunner(runToolDirect);
