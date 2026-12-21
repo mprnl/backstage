@@ -124,6 +124,10 @@ function createFakeMail(options: {
     createReplyDraft: async () => {
       throw new Error("createReplyDraft inattendu dans les tests");
     },
+    watch: async () => ({
+      historyId: "h1",
+      expiration: "2026-12-28T00:00:00.000Z",
+    }),
   };
   return { mail, calls };
 }
@@ -184,6 +188,7 @@ async function configure(
     ownerAddress: "mattia@mprnl.fr",
     botAddress: "backstage@mprnl.fr",
     gmailQuery: "to:backstage@mprnl.fr",
+    pubsubTopic: "",
     ...overrides,
   });
 }

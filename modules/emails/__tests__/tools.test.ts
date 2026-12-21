@@ -33,6 +33,7 @@ function fakeMail() {
     sendReply: vi.fn<ModuleMail["sendReply"]>(),
     send: vi.fn<ModuleMail["send"]>(),
     createReplyDraft: vi.fn<ModuleMail["createReplyDraft"]>(),
+    watch: vi.fn<ModuleMail["watch"]>(),
   } satisfies ModuleMail;
 }
 

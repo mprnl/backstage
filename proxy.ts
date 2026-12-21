@@ -53,6 +53,7 @@ const PUBLIC_API_PREFIXES = [
   "/api/push",
   "/api/reminders/pending",
   "/api/demo",
+  "/api/webhooks",
 ];
 
 // Vitrine publique. Un visiteur deja connecte n'en a pas besoin : la racine le

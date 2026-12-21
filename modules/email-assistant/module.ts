@@ -5,6 +5,7 @@ import { defineModule, type ModuleContext } from "@backstage/module-kit";
 import { processConfirmations } from "./confirm";
 import { processInbound } from "./ingest";
 import { releaseLock, tryAcquireLock } from "./store";
+import { ensureGmailWatch } from "./watch";
 
 /**
  * Duree de vie du verrou d'un passage : 30 minutes pour couvrir un lot de
@@ -61,6 +62,7 @@ export default defineModule({
           return;
         }
         try {
+          await runStep(ctx, "watch Gmail", ensureGmailWatch);
           await runStep(ctx, "confirmations", processConfirmations);
           await runStep(ctx, "messages entrants", processInbound);
         } finally {

@@ -700,6 +700,7 @@ Le contexte d'un module porte les moyens d'agir du noyau, jamais ses fichiers :
 | `ctx.mail.sendReply(messageId, body, options?)` / `ctx.mail.send(input)` | envoi d'une réponse ou d'un message neuf, avec alias `from` et `signature` | le module n'envoie pas |
 | `ctx.mail.createReplyDraft({ messageId, body, from? })` | brouillon de réponse dans le fil du message, sans envoi | le module refuse de créer le brouillon |
 | `ctx.tools.run(name, input)` | exécute un outil du registre, statut `ok`, `error` ou `empty` et texte | le module refuse d'exécuter |
+| `ctx.agent.run({ prompt, systemContext })` | lance un tour d'agent Backstage (même modèle, prompt système, mémoire et tous les outils que le chat) ; les lectures s'exécutent, les écritures et effets externes sont rendus comme actions à valider | hôte sans agent complet |
 | `ctx.weather.current(city)` | observation courante structurée (températures, humidité, vent, description), `null` si indisponible | le module refuse la météo |
 | `ctx.weather.forecast(venue, date)` | prévision du jour demandé pour ce lieu, `null` sinon | idem |
 | `ctx.github.isConfigured()` / `ctx.github.repo()` | jeton et dépôt cibles configurés | le module refuse l'action |
@@ -839,24 +840,38 @@ réponses de Mattia (`ok`, `ok 1,3`, `confirme`, `non`, `annule`, modification)
 et exécute uniquement les actions validées. Une proposition expire au bout de
 7 jours.
 
+- **Même IA que le chat** : quand `ctx.agent` est disponible (points d'entrée
+  `initializeKernelRuntime`), le module utilise `buildSystemPrompt`, la mémoire
+  et tous les outils du chat (`ctx.agent`). Les outils de lecture et de
+  consultation (agenda, mails, mémoire, emploi du temps, web) s'exécutent
+  pendant l'analyse ; toute écriture ou action externe est proposée à Mattia
+  puis exécutée via `ctx.tools` après son `ok`. Le ancien prompt JSON reste un
+  repli quand l'agent est absent.
 - **État local** : `data/email-assistant/state.json` porte les propositions,
-  les identifiants de messages traités et le verrou ; la configuration vit dans
-  `data/email-assistant/config.json` (`allowedAddresses`, `ownerAddress`,
-  `botAddress`, `gmailQuery`). Sans allowlist ou sans propriétaire, le module
-  journalise un avertissement et ne traite rien.
-- **Cron et verrou** : le job `email-assistant` (`*/2 * * * *`) acquiert le
-  verrou du store avec un propriétaire unique par passage et un TTL de
-  30 minutes, puis traite les confirmations avant les messages entrants. Une
-  étape en erreur est journalisée sans empêcher l'autre ni la libération du
-  verrou en `finally`. Un second passage concurrent est ignoré.
+  les identifiants de messages traités, le verrou et le watch Gmail ; la
+  configuration vit dans `data/email-assistant/config.json` (`allowedAddresses`,
+  `ownerAddress`, `botAddress`, `gmailQuery`, `pubsubTopic`). Sans allowlist ou
+  sans propriétaire, le module journalise un avertissement et ne traite rien.
+- **Cron, webhook et verrou** : le job `email-assistant` (`*/2 * * * *`)
+  acquiert un verrou atomique entre processus (verrou fichier dans
+  `storage-core.ts` + verrou du store, propriétaire unique, TTL 30 minutes),
+  puis traite les confirmations avant les messages entrants. Une étape en
+  erreur est journalisée sans empêcher l'autre ni la libération du verrou en
+  `finally`. Un second passage concurrent est ignoré. Le webhook
+  `POST /api/webhooks/gmail` vérifie un jeton OIDC Google (ou un jeton
+  partagé) puis déclenche le même job ; le cron sert de filet de sécurité.
+  `users.watch` est activé et renouvelé par le job quand `pubsubTopic` est
+  configuré (marge de 24 h avant expiration), et les notifications Pub/Sub
+  arrivent en quelques secondes.
 - **Sécurité** : seuls les expéditeurs de l'allowlist (ou le propriétaire) sont
   traités, les messages du bot et les citations sont ignorés, et aucune action
   n'est lancée sans validation. Les réponses à un tiers sont seulement des
   brouillons Gmail (`ctx.mail.createReplyDraft` sans alias `from`, donc depuis
   le Gmail personnel de Mattia avec sa signature) : aucun envoi direct à un
-  tiers en v1. Les actions outils passent par `ctx.tools` sur une liste
-  fermée (`reminders.add`, `calendar.create`, `photo.add`,
-  `accreditations.scan`) et sont tracées dans le journal d'activité.
+  tiers en v1. Toute action d'écriture ou externe proposée par l'agent passe
+  par `ctx.tools` et est tracée dans le journal d'activité ; `emails.send` est
+  refusé sur ce canal. Le verrou de stockage est désormais un verrou fichier
+  O_EXCL, donc partagé entre processus Passenger.
 
 ## Emploi du temps CESAR (`lib/cesar-client.ts`)
 

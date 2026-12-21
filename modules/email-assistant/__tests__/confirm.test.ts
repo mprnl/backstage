@@ -27,6 +27,7 @@ const defaultConfig: AssistantConfig = {
   ownerAddress: OWNER,
   botAddress: BOT,
   gmailQuery: `to:${BOT}`,
+  pubsubTopic: "",
 };
 
 function makeMessage(
@@ -150,6 +151,10 @@ async function setup(options: HarnessOptions = {}) {
     sendReply,
     send,
     createReplyDraft,
+    watch: vi.fn(async () => ({
+      historyId: "h1",
+      expiration: "2026-12-28T00:00:00.000Z",
+    })),
   };
 
   const toolRun =

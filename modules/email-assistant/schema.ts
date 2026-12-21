@@ -29,6 +29,8 @@ export const assistantConfigSchema = z.looseObject({
   ownerAddress: z.string().trim().default(""),
   botAddress: z.string().trim().min(1).default(DEFAULT_BOT_ADDRESS),
   gmailQuery: z.string().trim().min(1).default(DEFAULT_GMAIL_QUERY),
+  // Watch Gmail Pub/Sub (optionnel) : topic complet projects/<id>/topics/<nom>.
+  pubsubTopic: z.string().trim().default(""),
 });
 
 export type AssistantConfig = z.infer<typeof assistantConfigSchema>;
@@ -38,6 +40,7 @@ export const defaultAssistantConfig: AssistantConfig = {
   ownerAddress: "",
   botAddress: DEFAULT_BOT_ADDRESS,
   gmailQuery: DEFAULT_GMAIL_QUERY,
+  pubsubTopic: "",
 };
 
 const actionCommon = {
@@ -49,12 +52,13 @@ export const replyActionSchema = z.object({
   ...actionCommon,
   kind: z.literal("reply"),
   body: z.string().trim().min(1),
+  targetMessageId: z.string().trim().min(1).optional(),
 });
 
 export const toolActionSchema = z.object({
   ...actionCommon,
   kind: z.literal("tool"),
-  tool: toolNameSchema,
+  tool: z.string().trim().min(1),
   input: z.record(z.string(), z.unknown()),
 });
 
@@ -140,10 +144,18 @@ export const lockSchema = z.object({
 });
 export type AssistantLock = z.infer<typeof lockSchema>;
 
+export const gmailWatchSchema = z.object({
+  topicName: z.string().min(1),
+  historyId: z.string().min(1),
+  expiration: z.string().min(1),
+});
+export type GmailWatchState = z.infer<typeof gmailWatchSchema>;
+
 export const emailAssistantStateSchema = z.looseObject({
   processedMessageIds: z.array(z.string().min(1)).default([]),
   proposals: z.array(proposalSchema).default([]),
   lock: lockSchema.nullable().default(null),
+  watch: gmailWatchSchema.nullable().default(null),
 });
 
 export type EmailAssistantState = z.infer<typeof emailAssistantStateSchema>;
@@ -153,6 +165,7 @@ export const emptyAssistantState: EmailAssistantState = {
   processedMessageIds: [],
   proposals: [],
   lock: null,
+  watch: null,
 };
 
 export const emptyState = emptyAssistantState;

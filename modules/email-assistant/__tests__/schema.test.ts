@@ -17,6 +17,7 @@ describe("schema email-assistant", () => {
       ownerAddress: "",
       botAddress: "backstage@mprnl.fr",
       gmailQuery: "to:backstage@mprnl.fr",
+      pubsubTopic: "",
     });
     const parsed = assistantConfigSchema.parse({});
     expect(parsed.allowedAddresses).toEqual([]);
@@ -30,6 +31,7 @@ describe("schema email-assistant", () => {
       ownerAddress: "",
       botAddress: "backstage@mprnl.fr",
       gmailQuery: "to:backstage@mprnl.fr",
+      pubsubTopic: "",
     });
     expect(result.success).toBe(false);
   });
@@ -39,6 +41,7 @@ describe("schema email-assistant", () => {
       processedMessageIds: [],
       proposals: [],
       lock: null,
+      watch: null,
     });
     expect(emailAssistantStateSchema.parse({})).toEqual(emptyState);
     expect(MAX_PROCESSED_MESSAGE_IDS).toBe(1000);
@@ -77,7 +80,7 @@ describe("schema email-assistant", () => {
     }
   });
 
-  it("refuse une reponse sans corps et un outil inconnu", () => {
+  it("refuse une reponse sans corps mais accepte un outil quelconque", () => {
     const base = {
       id: "p1",
       inboundMessageId: "m1",
@@ -105,7 +108,7 @@ describe("schema email-assistant", () => {
           },
         ],
       }).success
-    ).toBe(false);
+    ).toBe(true);
   });
 
   it("refuse un statut hors enum", () => {
