@@ -11,6 +11,7 @@ const mail = {
   listMessages: vi.fn(),
   sendReply: vi.fn(),
   send: vi.fn(),
+  createReplyDraft: vi.fn(),
 };
 const service = {
   getAccreditations: vi.fn(),

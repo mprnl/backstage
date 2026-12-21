@@ -234,8 +234,8 @@ fi
 rsync -avz --delete \
   -e "ssh -p ${SSH_PORT}" \
   --include 'data/firebase-service-account.json' \
-  --exclude 'data/*.json' \
-  --exclude 'data/backups' \
+  --exclude 'data/*' \
+  --exclude 'data/.*' \
   --exclude '.htaccess' \
   --exclude '.git' \
   "$DEPLOY_TMP/" \

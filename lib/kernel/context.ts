@@ -4,6 +4,7 @@ import { chatCompletion } from "@/lib/ai-providers";
 import { groqJson, groqJsonDelayMs, isGroqConfigured } from "@/lib/ai-providers/groq";
 import { getModel } from "@/lib/app-config";
 import {
+  createGmailReplyDraft,
   createGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
   fetchGmailMessage,
@@ -14,6 +15,7 @@ import {
   sendGmailMessage,
   sendGmailReply,
   updateGoogleCalendarEvent,
+  type GmailSendOptions,
 } from "@/lib/google-actions";
 import {
   createGithubIssue,
@@ -27,6 +29,18 @@ import { fetchPageMeta, isSafeFetchUrl, safeFetchText, webSearch } from "@/lib/w
 import { fetchWeatherForecast, fetchWeatherObservation } from "@/lib/weather";
 
 import { emit } from "./events";
+import { getModuleToolRunner } from "./tool-runner";
+
+function mailSendOptions(
+  from?: string,
+  signature?: boolean
+): GmailSendOptions | undefined {
+  if (from === undefined && signature === undefined) return undefined;
+  return {
+    ...(from !== undefined ? { from } : {}),
+    ...(signature !== undefined ? { signature } : {}),
+  };
+}
 
 /**
  * Contexte fourni par le noyau à tout ce qu'un module exécute.
@@ -125,8 +139,38 @@ export function createModuleContext(
       getThread: (threadId) => fetchGmailThread(threadId),
       getMessage: (messageId) => fetchGmailMessage(messageId),
       listMessages: (query, maxMessages) => fetchGmailMessages(query, maxMessages ?? 10),
-      sendReply: (messageId, text) => sendGmailReply(messageId, text),
-      send: ({ to, subject, body }) => sendGmailMessage(to, subject, body),
+      sendReply: (messageId, body, options) => {
+        const opts = mailSendOptions(options?.from, options?.signature);
+        return opts
+          ? sendGmailReply(messageId, body, opts)
+          : sendGmailReply(messageId, body);
+      },
+      send: ({ to, subject, body, from, signature }) => {
+        const opts = mailSendOptions(from, signature);
+        return opts
+          ? sendGmailMessage(to, subject, body, opts)
+          : sendGmailMessage(to, subject, body);
+      },
+      createReplyDraft: ({ messageId, body, from }) => {
+        const opts = mailSendOptions(from);
+        return opts
+          ? createGmailReplyDraft(messageId, body, opts)
+          : createGmailReplyDraft(messageId, body);
+      },
+    },
+    tools: {
+      // Aucun import du pont ici : il importerait le registre, qui remonte au
+      // job-runner et donc a ce contexte. Le pont s'enregistre a son chargement.
+      run: async (name, input) => {
+        const runner = getModuleToolRunner();
+        if (!runner) {
+          return {
+            status: "error",
+            text: "Erreur : outils de modules indisponibles.",
+          };
+        }
+        return runner(name, input);
+      },
     },
     calendar: {
       list: (range) => fetchGoogleCalendarEvents(range.from, range.to),

@@ -11,8 +11,9 @@ describe("deploy.sh — configuration serveur", () => {
     expect(script).not.toContain("--include 'data/config.json'");
   });
 
-  it("protege les JSON du serveur et ne synchronise que le compte de service", () => {
+  it("protege toutes les donnees du serveur et ne synchronise que le compte de service", () => {
     expect(script).toContain("--include 'data/firebase-service-account.json'");
-    expect(script).toContain("--exclude 'data/*.json'");
+    expect(script).toContain("--exclude 'data/*'");
+    expect(script).toContain("--exclude 'data/.*'");
   });
 });

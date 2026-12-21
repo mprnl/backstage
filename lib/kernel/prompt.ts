@@ -2,6 +2,7 @@ import type { ModuleContext } from "@backstage/module-kit";
 
 import { createModuleContext } from "./context";
 import type { KernelRegistry } from "./registry-core";
+import { initializeModuleTools } from "./tool-bridge";
 
 /**
  * Blocs de prompt fournis par les modules (ADR 0001, decision F).
@@ -41,6 +42,7 @@ export async function renderModulePrompts(
 ): Promise<string> {
   const totalBudget = options.totalBudget ?? PROMPT_TOTAL_BUDGET;
   const blockBudget = options.blockBudget ?? PROMPT_BLOCK_BUDGET;
+  initializeModuleTools();
   const contextFor = options.contextFor ?? ((moduleId: string) => createModuleContext(moduleId));
   const log = options.log ?? ((level, message, error) => console.warn(message, error));
 

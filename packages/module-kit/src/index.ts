@@ -24,6 +24,7 @@ export type {
   ModuleNet,
   ModuleNotify,
   ModuleNotifyInput,
+  ModuleTools,
   ModuleWeather,
   ModuleWeb,
   PageMeta,

@@ -6,6 +6,7 @@ import { requireSession } from "@/lib/session";
 
 import { createModuleContext } from "./context";
 import { registry } from "./registry";
+import { initializeModuleTools } from "./tool-bridge";
 
 /**
  * Point d'entrée unique d'une action de module.
@@ -42,6 +43,7 @@ export async function kernelAction<Output = unknown>(
 
       // 3. Exécution avec un contexte fourni par le noyau. La duree de cette
       // etape est journalisee a part de la duree totale.
+      initializeModuleTools();
       const ctx = createModuleContext(entry.moduleId, { userId: session.userId });
       const { value, durationMs } = await measure(() =>
         entry.definition.run(parsed.data, ctx)

@@ -15,6 +15,7 @@ const groq = {
 };
 const appConfig = { getConfig: vi.fn(), getModel: vi.fn() };
 const google = {
+  createGmailReplyDraft: vi.fn(),
   createGoogleCalendarEvent: vi.fn(),
   deleteGoogleCalendarEvent: vi.fn(),
   fetchGmailMessage: vi.fn(),
@@ -125,6 +126,50 @@ describe("contexte de module — capacites", () => {
 
     await ctx.mail?.send({ to: "a@b.fr", subject: "Objet", body: "Corps" });
     expect(google.sendGmailMessage).toHaveBeenCalledWith("a@b.fr", "Objet", "Corps");
+
+    google.sendGmailMessage.mockResolvedValue("sent-alias");
+    google.sendGmailReply.mockResolvedValue("reply-alias");
+    google.createGmailReplyDraft.mockResolvedValue({
+      draftId: "d1",
+      messageId: "m9",
+      threadId: "t9",
+    });
+
+    await ctx.mail?.send({
+      to: "a@b.fr",
+      subject: "Objet",
+      body: "Corps",
+      from: "alias@b.fr",
+      signature: false,
+    });
+    expect(google.sendGmailMessage).toHaveBeenLastCalledWith(
+      "a@b.fr",
+      "Objet",
+      "Corps",
+      { from: "alias@b.fr", signature: false }
+    );
+
+    await ctx.mail?.sendReply("msg-1", "Merci", {
+      from: "alias@b.fr",
+      signature: false,
+    });
+    expect(google.sendGmailReply).toHaveBeenLastCalledWith("msg-1", "Merci", {
+      from: "alias@b.fr",
+      signature: false,
+    });
+
+    await expect(
+      ctx.mail?.createReplyDraft({
+        messageId: "msg-1",
+        body: "Brouillon",
+        from: "alias@b.fr",
+      })
+    ).resolves.toEqual({ draftId: "d1", messageId: "m9", threadId: "t9" });
+    expect(google.createGmailReplyDraft).toHaveBeenCalledWith(
+      "msg-1",
+      "Brouillon",
+      { from: "alias@b.fr" }
+    );
   });
 
   it("delegue les operations de calendrier", async () => {

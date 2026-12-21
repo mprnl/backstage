@@ -6,6 +6,7 @@ import { normalizeToolName } from "@/lib/chat-tool-aliases";
 import { createModuleContext } from "./context";
 import { registry } from "./registry";
 import type { RegisteredTool } from "./registry-core";
+import { setModuleToolRunner } from "./tool-runner";
 
 /**
  * Pont entre le noyau de chat et les outils des modules.
@@ -59,7 +60,7 @@ export function toParameters(schema: z.ZodType): Record<string, unknown> {
  */
 export async function runModuleTool(
   tool: RegisteredTool,
-  args: Record<string, unknown>
+  args: unknown
 ): Promise<ModuleToolRun> {
   const parsed = tool.definition.params.safeParse(args);
   if (!parsed.success) {
@@ -82,3 +83,39 @@ export async function runModuleTool(
     };
   }
 }
+
+/**
+ * Execute un outil de module par son nom, sans la confirmation du chat.
+ *
+ * Le nom est normalise (alias compris), les arguments valides par le schema de
+ * l'outil, puis le module tourne avec son propre contexte. Nom inconnu,
+ * arguments invalides et exception rendent `error` avec un texte francais,
+ * jamais un throw : un flux appelant (validation par mail) porte sa propre
+ * confirmation.
+ */
+export async function runToolDirect(
+  name: string,
+  input: unknown
+): Promise<ModuleToolRun> {
+  const tool = resolveModuleTool(name);
+  if (!tool) {
+    return {
+      status: "error",
+      text: `Erreur : outil inconnu (${name}).`,
+    };
+  }
+  return runModuleTool(tool, input);
+}
+
+/**
+ * Enregistre le pont comme runner du contexte. Idempotent : chaque point
+ * d'entree qui cree un contexte ou execute un job l'appelle avant usage, sans
+ * dependre de l'ordre des imports.
+ */
+export function initializeModuleTools(): void {
+  setModuleToolRunner(runToolDirect);
+}
+
+// Le pont s'enregistre des son chargement pour les chemins de chat existants ;
+// les points d'entree hors chat appellent explicitement `initializeModuleTools`.
+initializeModuleTools();

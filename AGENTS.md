@@ -38,8 +38,9 @@ Ce fichier ne garde que les règles qui font casser le build ou la prod.
    place.
 8. **Aucun module n'importe le noyau.** Un fichier de `modules/*` ne peut pas
    importer `@/lib/*`, `@/app/*` ni `@/components/*` : il consomme une capacité
-   du kit (`ctx.ai`, `ctx.net`, `ctx.notify`, `ctx.mail`, `ctx.weather`,
-   `ctx.github`, `ctx.calendar`, `ctx.web`, `ctx.brief`, `ctx.activity`) ou
+   du kit (`ctx.ai`, `ctx.net`, `ctx.notify`, `ctx.mail`, `ctx.tools`,
+   `ctx.weather`, `ctx.github`, `ctx.calendar`, `ctx.web`, `ctx.brief`,
+   `ctx.activity`) ou
    demande une capacité au contrat. La règle `modules-sans-noyau` de
    `bun run boundaries` le refuse en `error` ; sa liste d'exceptions par module
    ne doit que décroître.
@@ -128,6 +129,7 @@ modules/
   calendar/         Google Calendar (création externe, recherche non fiable)
   concerts/         concerts suivis et préparation terrain (non fiable)
   daily-brief/      job du brief du jour (aucune page, aucun outil)
+  email-assistant/  assistant mail : mails entrants, recapitulatif prive, confirmations, brouillon Gmail
   emails/           Gmail (lecture non fiable, envoi confirmé)
   followups/        relances datées (écriture vérifiée par relecture)
   github/           issues GitHub (lecture non fiable, création externe)
@@ -267,7 +269,7 @@ l'intérieur du noyau.
 `readOrCreate`, `maybeBackup`, importer `@/lib/storage-core` directement.
 
 Fichiers `data/` : accreditations, activity, chat-history, concerts, config,
-consent, demo-calls, emails, fcm-devices, fcm-pair-codes, gallery, intentions,
+consent, demo-calls, email-assistant, emails, fcm-devices, fcm-pair-codes, gallery, intentions,
 leetcode, live-notifs, memory, notified-briefs, passkey-pair-codes, photo-shoots,
 push-subscriptions, reminders, schedule, server-cache, users, watch-later.
 Tokens OAuth : `calendar-token`, `gmail-token`, `microsoft-todo-token`,

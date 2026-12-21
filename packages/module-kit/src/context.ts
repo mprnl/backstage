@@ -116,15 +116,49 @@ export interface ModuleMail {
   ) => Promise<GmailMessage[]>;
   /**
    * Répond à un message existant, rend l'identifiant du message envoyé.
+   * `from` choisit un alias vérifié ; `signature: false` omet la signature.
    * L'hôte invalide son propre cache de liste après l'envoi.
    */
-  readonly sendReply: (messageId: string, text: string) => Promise<string>;
-  /** Envoie un message neuf, rend l'identifiant du message envoyé. */
+  readonly sendReply: (
+    messageId: string,
+    body: string,
+    options?: { readonly from?: string; readonly signature?: boolean }
+  ) => Promise<string>;
+  /**
+   * Envoie un message neuf, rend l'identifiant du message envoyé.
+   * Mêmes options d'alias et de signature que `sendReply`.
+   */
   readonly send: (input: {
     readonly to: string;
     readonly subject: string;
     readonly body: string;
+    readonly from?: string;
+    readonly signature?: boolean;
   }) => Promise<string>;
+  /**
+   * Crée un brouillon de réponse dans le fil du message, sans l'envoyer.
+   * `from` choisit un alias vérifié ; la signature active s'applique.
+   */
+  readonly createReplyDraft: (input: {
+    readonly messageId: string;
+    readonly body: string;
+    readonly from?: string;
+  }) => Promise<{ draftId: string; messageId: string; threadId: string }>;
+}
+
+/**
+ * Outils du registre, fournis par l'hôte.
+ *
+ * Permet à un module de déléguer à un outil sans connaître le noyau ni le pont
+ * de chat. `run` valide les arguments avec le schéma de l'outil visé et rend
+ * son statut (`ok`, `error` ou `empty`) ; la confirmation reste portée par le
+ * flux appelant, pas par le pont.
+ */
+export interface ModuleTools {
+  readonly run: (
+    name: string,
+    input: unknown
+  ) => Promise<{ readonly status: "ok" | "error" | "empty"; readonly text: string }>;
 }
 
 /** Résultat de métadonnées d'une page. */
@@ -325,6 +359,8 @@ export interface ModuleContext {
   readonly notify?: ModuleNotify;
   /** Accès mail, même règle d'optionalité que `ai`. */
   readonly mail?: ModuleMail;
+  /** Outils du registre, même règle d'optionalité que `ai`. */
+  readonly tools?: ModuleTools;
   /** Météo, même règle d'optionalité que `ai`. */
   readonly weather?: ModuleWeather;
   /** Issues GitHub, même règle d'optionalité que `ai`. */

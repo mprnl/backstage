@@ -17,6 +17,8 @@ import {
   updateGoogleCalendarEvent,
   deleteGoogleCalendarEvent,
   fetchGoogleCalendarEvents,
+  invalidateGmailSignatureCache,
+  createGmailReplyDraft,
 } from "../google-actions";
 import { jsonResponse, withHttpDouble, type HttpDoubleRoute } from "@/lib/http-double";
 
@@ -617,6 +619,352 @@ describe("envoi Gmail", () => {
     expect(raw).toContain("To: dest@example.com");
     expect(raw).toContain("Subject: Hello");
     expect(raw).toContain("Corps");
+  });
+});
+
+describe("signature Gmail des envois", () => {
+  const SEND_AS_URL =
+    "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs";
+
+  type SendAsEntry = {
+    sendAsEmail: string;
+    signature?: string;
+    isPrimary?: boolean;
+    isDefault?: boolean;
+  };
+
+  function sendingRoutes(options: {
+    sendAs?: SendAsEntry[];
+    sendAsStatus?: number;
+    sentId?: string;
+  } = {}) {
+    let sentBody: { raw?: string; threadId?: string } | undefined;
+    let sendAsCalls = 0;
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: SEND_AS_URL,
+        response: () => {
+          sendAsCalls += 1;
+          if (options.sendAsStatus) {
+            return new Response("boom", { status: options.sendAsStatus });
+          }
+          return jsonResponse({ sendAs: options.sendAs ?? [] });
+        },
+      },
+      {
+        match: /^https:\/\/gmail\.googleapis\.com\/gmail\/v1\/users\/me\/(messages|drafts)/,
+        response: (input, init) => {
+          if (input.endsWith("/messages/send")) {
+            sentBody = JSON.parse(String(init.body));
+            return jsonResponse({ id: options.sentId ?? "envoye-sig" });
+          }
+          return jsonResponse({
+            id: "orig",
+            threadId: "t1",
+            payload: {
+              headers: [
+                { name: "From", value: "presse@salle.fr" },
+                { name: "Subject", value: "Sujet" },
+              ],
+            },
+          });
+        },
+      },
+    ];
+    return { routes, sent: () => sentBody, sendAsCalls: () => sendAsCalls };
+  }
+
+  function decodeRaw(body?: { raw?: string }): string {
+    return Buffer.from(body?.raw ?? "", "base64").toString("utf-8");
+  }
+
+  beforeEach(() => {
+    invalidateGmailSignatureCache();
+  });
+
+  it("ajoute la signature du compte primaire, en ignorant les alias", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        { sendAsEmail: "alias@mprnl.fr", signature: "Signature alias" },
+        {
+          sendAsEmail: "moi@mprnl.fr",
+          signature: "Mattia\nRapstar",
+          isPrimary: true,
+        },
+      ],
+    });
+
+    const id = await withHttpDouble(double.routes, () =>
+      sendGmailReply("orig", "Merci")
+    );
+
+    expect(id).toBe("envoye-sig");
+    const raw = decodeRaw(double.sent());
+    expect(raw).toContain("Merci\n\nMattia\nRapstar");
+    expect(raw).not.toContain("Signature alias");
+  });
+
+  it("n'ajoute pas une seconde fois une signature deja presente", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        {
+          sendAsEmail: "moi@mprnl.fr",
+          signature: "Mattia Rapstar",
+          isPrimary: true,
+        },
+      ],
+    });
+
+    const body = "Merci\n\nMattia\n   Rapstar";
+    await withHttpDouble(double.routes, () => sendGmailReply("orig", body));
+
+    const raw = decodeRaw(double.sent());
+    expect(raw.endsWith(`\n\n${body}`)).toBe(true);
+    expect(raw.match(/Rapstar/g)).toHaveLength(1);
+  });
+
+  it("n'ajoute rien avec signature:false et n'interroge pas les reglages", async () => {
+    const double = sendingRoutes({
+      sendAs: [{ sendAsEmail: "moi@mprnl.fr", signature: "Mattia", isPrimary: true }],
+    });
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailReply("orig", "Note interne", { signature: false })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw.endsWith("\n\nNote interne")).toBe(true);
+    expect(double.sendAsCalls()).toBe(0);
+  });
+
+  it("convertit une signature HTML en texte lisible", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        {
+          sendAsEmail: "moi@mprnl.fr",
+          signature: "<div>Mattia <b>Rapstar</b><br>presse</div>",
+          isPrimary: true,
+        },
+      ],
+    });
+
+    await withHttpDouble(double.routes, () => sendGmailReply("orig", "Merci"));
+
+    const raw = decodeRaw(double.sent());
+    const body = raw.split("\n\n").slice(1).join("\n\n");
+    expect(body.split("\n").map((line) => line.trim())).toEqual([
+      "Merci",
+      "",
+      "Mattia Rapstar",
+      "presse",
+    ]);
+    expect(raw).not.toContain("<b>");
+  });
+
+  it("envoie quand meme sans signature si la recuperation echoue", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const double = sendingRoutes({ sendAsStatus: 500 });
+
+    const id = await withHttpDouble(double.routes, () =>
+      sendGmailReply("orig", "Merci")
+    );
+
+    expect(id).toBe("envoye-sig");
+    expect(decodeRaw(double.sent()).endsWith("\n\nMerci")).toBe(true);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it("met en cache la liste sendAs pendant le TTL", async () => {
+    const double = sendingRoutes({
+      sendAs: [{ sendAsEmail: "moi@mprnl.fr", signature: "Mattia", isPrimary: true }],
+    });
+
+    await withHttpDouble(double.routes, async () => {
+      await sendGmailReply("orig", "Un");
+      await sendGmailReply("orig", "Deux");
+    });
+
+    expect(double.sendAsCalls()).toBe(1);
+  });
+
+  it("applique aussi la signature aux messages simples", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        { sendAsEmail: "moi@mprnl.fr", signature: "Mattia", isPrimary: true },
+      ],
+    });
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps")
+    );
+
+    expect(decodeRaw(double.sent())).toContain("Corps\n\nMattia");
+  });
+
+  it("ajoute l'en-tete From a une reponse avec un alias verifie", async () => {
+    const double = sendingRoutes();
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailReply("orig", "Merci", {
+        from: "backstage@mprnl.fr",
+        signature: false,
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw.startsWith("From: backstage@mprnl.fr\nTo: presse@salle.fr")).toBe(true);
+  });
+
+  it("ajoute l'en-tete From a un message simple", async () => {
+    const double = sendingRoutes();
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps", {
+        from: "Backstage <backstage@mprnl.fr>",
+        signature: false,
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw).toContain("From: Backstage <backstage@mprnl.fr>\nTo: dest@example.com");
+  });
+
+  it("choisit la signature de l'alias quand From correspond", async () => {
+    const double = sendingRoutes({
+      sendAs: [
+        { sendAsEmail: "moi@mprnl.fr", signature: "Signature perso", isPrimary: true },
+        { sendAsEmail: "backstage@mprnl.fr", signature: "Signature Backstage" },
+      ],
+    });
+
+    await withHttpDouble(double.routes, () =>
+      sendGmailMessage("dest@example.com", "Hello", "Corps", {
+        from: "backstage@mprnl.fr",
+      })
+    );
+
+    const raw = decodeRaw(double.sent());
+    expect(raw).toContain("Corps\n\nSignature Backstage");
+    expect(raw).not.toContain("Signature perso");
+  });
+});
+
+describe("brouillon de reponse Gmail", () => {
+  const SEND_AS_URL =
+    "https://gmail.googleapis.com/gmail/v1/users/me/settings/sendAs";
+
+  it("cree un brouillon dans le fil avec les en-tetes et la signature, sans l'envoyer", async () => {
+    invalidateGmailSignatureCache();
+    let draftBody: { message?: { raw?: string; threadId?: string } } | undefined;
+    let draftMethod = "";
+    let sentCalled = false;
+
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: SEND_AS_URL,
+        response: () =>
+          jsonResponse({
+            sendAs: [
+              { sendAsEmail: "moi@mprnl.fr", signature: "Mattia", isPrimary: true },
+            ],
+          }),
+      },
+      {
+        match: /messages\/orig\?format=metadata/,
+        response: () =>
+          jsonResponse({
+            id: "orig",
+            threadId: "fil-42",
+            payload: {
+              headers: [
+                { name: "From", value: "Salle <salle@example.com>" },
+                { name: "To", value: "moi@mprnl.fr" },
+                { name: "Cc", value: "cc@example.com" },
+                { name: "Reply-To", value: "Presse <presse@example.com>" },
+                { name: "Subject", value: "Accreditation" },
+                { name: "Message-ID", value: "<msg@example.com>" },
+                { name: "References", value: "<ref@example.com>" },
+              ],
+            },
+          }),
+      },
+      {
+        match: "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        response: (_input, init) => {
+          draftMethod = String(init.method);
+          draftBody = JSON.parse(String(init.body));
+          return jsonResponse({
+            id: "draft-1",
+            message: { id: "msg-brouillon", threadId: "fil-42" },
+          });
+        },
+      },
+      {
+        match: /messages\/send/,
+        response: () => {
+          sentCalled = true;
+          return jsonResponse({ id: "ne-devrait-pas" });
+        },
+      },
+    ];
+
+    const draft = await withHttpDouble(routes, () =>
+      createGmailReplyDraft("orig", "Bien recu", {
+        from: "backstage@mprnl.fr",
+      })
+    );
+
+    expect(sentCalled).toBe(false);
+    expect(draftMethod).toBe("POST");
+    expect(draft).toEqual({
+      draftId: "draft-1",
+      messageId: "msg-brouillon",
+      threadId: "fil-42",
+    });
+    expect(draftBody?.message?.threadId).toBe("fil-42");
+    const raw = Buffer.from(draftBody?.message?.raw ?? "", "base64").toString("utf-8");
+    expect(raw).toContain("From: backstage@mprnl.fr");
+    expect(raw).toContain("To: presse@example.com");
+    expect(raw).toContain("Cc: cc@example.com");
+    expect(raw).toContain("Subject: Re: Accreditation");
+    expect(raw).toContain("In-Reply-To: <msg@example.com>");
+    expect(raw).toContain("References: <ref@example.com> <msg@example.com>");
+    expect(raw).toContain("Bien recu\n\nMattia");
+  });
+
+  it("retombe sur le thread source si la reponse brouillon n'en rend pas", async () => {
+    invalidateGmailSignatureCache();
+    const routes: HttpDoubleRoute[] = [
+      {
+        match: /messages\/orig\?format=metadata/,
+        response: () =>
+          jsonResponse({
+            id: "orig",
+            threadId: "fil-7",
+            payload: {
+              headers: [
+                { name: "From", value: "salle@example.com" },
+                { name: "Subject", value: "Sujet" },
+              ],
+            },
+          }),
+      },
+      {
+        match: "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        response: () => jsonResponse({ id: "draft-2", message: { id: "m-2" } }),
+      },
+    ];
+
+    const draft = await withHttpDouble(routes, () =>
+      createGmailReplyDraft("orig", "Ok", { signature: false })
+    );
+
+    expect(draft).toEqual({
+      draftId: "draft-2",
+      messageId: "m-2",
+      threadId: "fil-7",
+    });
   });
 });
 

@@ -113,7 +113,17 @@ Exemple pour les jobs livres (les identifiants viennent des manifestes, et
 
 # Relance des accreditations envoyees depuis 7 jours - toutes les heures
 0 * * * * curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" https://VOTRE-DOMAINE/api/cron/accreditations-follow-up >/dev/null
+
+# Assistant mail - messages entrants et confirmations, toutes les 2 minutes
+*/2 * * * * curl -fsS -X POST -H "x-cron-secret: $CRON_SECRET" https://VOTRE-DOMAINE/api/cron/email-assistant >/dev/null
 ```
+
+L'assistant mail (`email-assistant`) depend en plus de trois elements hors
+depot : l'alias Gmail « Envoyer des mails en tant que » `backstage@mprnl.fr`
+verifie, une redirection cPanel de `backstage@mprnl.fr` vers le Gmail de Mattia
+avec un libelle, et une reconnexion OAuth Google pour le scope
+`gmail.settings.readonly`. Sans configuration dans
+`data/email-assistant/config.json`, le job ne fait rien.
 
 Les routes sont en `POST` uniquement : sans `-X POST`, cPanel recoit un `405`.
 `-fsS` fait echouer le cron sur une reponse HTTP en erreur au lieu de la masquer.

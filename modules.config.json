@@ -5,6 +5,7 @@
     "calendar": { "enabled": true },
     "concerts": { "enabled": true },
     "daily-brief": { "enabled": true },
+    "email-assistant": { "enabled": true },
     "emails": { "enabled": true },
     "followups": { "enabled": true },
     "github": { "enabled": true },
