@@ -12,7 +12,7 @@ describe("GET /api/modules/rail", () => {
     const response = await GET();
     const body = (await response.json()) as { items: { id: string }[] };
 
-    expect(body.items.map((item) => item.id).sort()).toEqual(FROZEN_RAIL_IDS);
+    expect(body.items.map((item) => item.id).sort()).toEqual([...FROZEN_RAIL_IDS].sort());
   });
 
   it("sert une entree par module actif qui declare un rail", async () => {
