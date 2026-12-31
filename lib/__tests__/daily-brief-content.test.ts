@@ -10,7 +10,6 @@ const storage = {
   getCalendar: vi.fn(),
   getCourses: vi.fn(),
   getCoursesForDay: vi.fn(),
-  prepareConcert: vi.fn(),
   formatCourse: vi.fn((course: { subject: string; room: string }) => {
     return `${course.subject} en ${course.room}`;
   }),
@@ -24,8 +23,10 @@ const google = {
 const ai = { chatCompletion: vi.fn() };
 const config = { getConfig: vi.fn(), getModel: vi.fn() };
 const weather = { getWeatherSummary: vi.fn() };
+const concertPrep = { prepareConcert: vi.fn() };
 
 vi.mock("@/lib/storage", () => storage);
+vi.mock("@/lib/concert-prep", () => concertPrep);
 vi.mock("@/lib/google-actions", () => google);
 vi.mock("@/lib/ai-providers", () => ai);
 vi.mock("@/lib/app-config", () => config);
@@ -70,7 +71,7 @@ function setEmptyDay() {
   storage.getCalendar.mockResolvedValue([]);
   storage.getCourses.mockResolvedValue([]);
   storage.getCoursesForDay.mockReturnValue([]);
-  storage.prepareConcert.mockResolvedValue({ checklist: [] });
+  concertPrep.prepareConcert.mockResolvedValue({ checklist: [] });
   storage.readJsonSafe.mockResolvedValue({ briefs: [] });
   google.fetchGmailMessages.mockResolvedValue([]);
   google.fetchGoogleCalendarEvents.mockResolvedValue([]);
@@ -108,7 +109,7 @@ describe("generateDailyBrief — contenu", () => {
     ]);
     storage.getCourses.mockResolvedValue([course()]);
     storage.getCoursesForDay.mockReturnValue([course()]);
-    storage.prepareConcert.mockResolvedValue({ checklist: ["Boitier", "Cartes"] });
+    concertPrep.prepareConcert.mockResolvedValue({ checklist: ["Boitier", "Cartes"] });
     google.fetchGoogleCalendarEvents.mockResolvedValue([
       { id: "g1", summary: "Reunion equipe", start: `${today}T11:00:00.000Z` },
     ]);
@@ -178,7 +179,7 @@ describe("generateDailyBrief — contenu", () => {
     storage.getConcerts.mockResolvedValue({
       events: [{ id: "c1", artist: "Rapstar", venue: "Trabendo", date: today, status: "shooted" }],
     });
-    storage.prepareConcert.mockRejectedValue(new Error("meteo indisponible"));
+    concertPrep.prepareConcert.mockRejectedValue(new Error("meteo indisponible"));
 
     const summary = await generateDailyBrief();
 

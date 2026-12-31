@@ -11,7 +11,6 @@ const mockStorage = {
   getMemory: vi.fn(),
   addAccreditation: vi.fn(),
   saveAccreditations: vi.fn(),
-  prepareConcert: vi.fn(),
   getWeather: vi.fn(),
   getPhotoShoots: vi.fn(),
   addPhotoShoot: vi.fn(),
