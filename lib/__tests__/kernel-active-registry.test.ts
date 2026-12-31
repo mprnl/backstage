@@ -52,6 +52,23 @@ const FROZEN_MODULES = [
   "web",
 ];
 
+const FROZEN_ENABLED_MODULES = [
+  "accreditations",
+  "calendar",
+  "concerts",
+  "daily-brief",
+  "email-assistant",
+  "emails",
+  "followups",
+  "github",
+  "photo",
+  "reminders",
+  "schedule",
+  "watch-later",
+  "weather",
+  "web",
+];
+
 const FROZEN_TOOLS = [
   "accreditations.scan",
   "calendar.create",
@@ -91,6 +108,12 @@ const FROZEN_JOBS = [
 describe("instantane fige du registre", () => {
   it("garde la liste des modules charges", () => {
     expect(registry.modules.map((definition) => definition.id).sort()).toEqual(FROZEN_MODULES);
+  });
+
+  it("garde la liste des modules actifs", () => {
+    expect(registry.enabled.map((definition) => definition.id).sort()).toEqual(
+      FROZEN_ENABLED_MODULES
+    );
   });
 
   it("garde la liste des outils actifs", () => {
