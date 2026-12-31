@@ -3,7 +3,18 @@ import { describe, expect, it } from "vitest";
 const { GET } = await import("@/app/api/modules/rail/route");
 const { registry } = await import("@/lib/kernel/registry");
 
+// Liste figee volontaire (#244) : un rail qui disparait doit produire un diff
+// visible, pas rester vert parce que l'attente derivee a baisse avec lui.
+const FROZEN_RAIL_IDS = ["accreditations", "watch-later"];
+
 describe("GET /api/modules/rail", () => {
+  it("garde la liste figee des rails actifs", async () => {
+    const response = await GET();
+    const body = (await response.json()) as { items: { id: string }[] };
+
+    expect(body.items.map((item) => item.id).sort()).toEqual([...FROZEN_RAIL_IDS].sort());
+  });
+
   it("sert une entree par module actif qui declare un rail", async () => {
     const response = await GET();
     const body = (await response.json()) as {
