@@ -534,53 +534,6 @@ describe("storage - getWeather", () => {
   });
 });
 
-describe("storage - prepareConcert", () => {
-  const originalEnv = process.env;
-
-  beforeEach(() => {
-    process.env = { ...originalEnv };
-    vi.stubGlobal("fetch", vi.fn());
-  });
-
-  afterEach(() => {
-    process.env = originalEnv;
-    vi.unstubAllGlobals();
-  });
-
-  it("rejette si concert introuvable", async () => {
-    const storage = await getStorage();
-    await expect(storage.prepareConcert("nonexistent")).rejects.toThrow("introuvable");
-  });
-
-  it("retourne une préparation complète", async () => {
-    process.env.OPENWEATHERMAP_API_KEY = "test-key";
-    process.env.BRAVE_SEARCH_API_KEY = "test-key";
-    vi.mocked(fetch)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          list: [{ dt_txt: "2026-07-15 12:00:00", main: { temp: 25, feels_like: 23 }, weather: [{ description: "ensoleillé" }] }],
-        }),
-      } as Response)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({
-          web: { results: [{ title: "Salle Info", url: "https://venue.com", description: "Capacité 5000" }] },
-        }),
-      } as Response);
-
-    await addAccreditation({ artist: "Muse", venue: "Stade", concertDate: "2026-07-15" });
-    const storage = await getStorage();
-    await storage.saveConcerts({ events: [{ id: "c1", artist: "Muse", venue: "Stade", date: "2026-07-15", status: "shooted" }] });
-
-    const prep = await storage.prepareConcert("c1");
-    expect(prep.weather).toContain("25°C");
-    expect(prep.venueInfo).toContain("Salle Info");
-    expect(prep.checklist.length).toBeGreaterThan(5);
-    expect(prep.travelTips.length).toBeGreaterThan(0);
-  });
-});
-
 describe("storage - autoSummarize", () => {
   beforeEach(() => {
     vi.stubGlobal("fetch", vi.fn());

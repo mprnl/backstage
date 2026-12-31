@@ -22,10 +22,12 @@ vi.mock("@/lib/storage", () => ({
   getCalendar: vi.fn(async () => []),
   getCourses: vi.fn(async () => []),
   getCoursesForDay: vi.fn(() => []),
-  prepareConcert: vi.fn(),
   formatCourse: vi.fn(() => ""),
   readJsonSafe: vi.fn(async () => ({ briefs: [] })),
   writeJsonAtomic: vi.fn(async () => {}),
+}));
+vi.mock("@/lib/concert-prep", () => ({
+  prepareConcert: vi.fn(async () => ({ checklist: [] })),
 }));
 vi.mock("@/lib/utils", () => ({
   toISODate: (value: string) => String(value).slice(0, 10),
