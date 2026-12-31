@@ -34,7 +34,7 @@ const GRAPH_TIMEOUT_MS = 20_000;
 let refreshInFlight: Promise<MicrosoftTokens> | null = null;
 
 function tokenPath(): string {
-  return path.join(process.cwd(), "data", "microsoft-todo-token.json");
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data", "microsoft-todo-token.json");
 }
 
 function requiredEnv() {

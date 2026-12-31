@@ -26,7 +26,7 @@ export interface ModulesConfigFile {
 }
 
 export function readLock(root: string): ModulesLock {
-  const path = join(root, "modules.lock.json");
+  const path = join(/* turbopackIgnore: true */ root, "modules.lock.json");
   if (!existsSync(path)) return { modules: {} };
   const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<ModulesLock>;
   return { modules: parsed.modules ?? {} };
@@ -34,7 +34,7 @@ export function readLock(root: string): ModulesLock {
 
 export function writeLock(root: string, lock: ModulesLock): void {
   writeFileSync(
-    join(root, "modules.lock.json"),
+    join(/* turbopackIgnore: true */ root, "modules.lock.json"),
     `${JSON.stringify(lock, null, 2)}\n`,
     "utf8"
   );
@@ -77,11 +77,11 @@ export function serializeConfig(config: ModulesConfigFile): string {
 }
 
 export function configPath(root: string): string {
-  return join(root, "modules.config.json");
+  return join(/* turbopackIgnore: true */ root, "modules.config.json");
 }
 
 export function lockPath(root: string): string {
-  return join(root, "modules.lock.json");
+  return join(/* turbopackIgnore: true */ root, "modules.lock.json");
 }
 
 export interface FileSnapshot {
@@ -117,11 +117,11 @@ export function temporaryPath(
   kind: "install" | "backup" | "remove"
 ): string {
   const suffix = Math.random().toString(36).slice(2, 8);
-  return join(modulesDir, `.install-${kind}-${process.pid}-${Date.now()}-${suffix}`);
+  return join(/* turbopackIgnore: true */ modulesDir, `.install-${kind}-${process.pid}-${Date.now()}-${suffix}`);
 }
 
 export function readComposition(modulesDir: string): { path: string; source: string } {
-  const path = join(modulesDir, "index.ts");
+  const path = join(/* turbopackIgnore: true */ modulesDir, "index.ts");
   if (!existsSync(path)) {
     throw new Error("Racine de composition introuvable : modules/index.ts.");
   }
@@ -165,7 +165,7 @@ export function disableModule(root: string, id: string): void {
 }
 
 function moduleNames(root: string): Set<string> {
-  const modulesDir = join(root, "modules");
+  const modulesDir = join(/* turbopackIgnore: true */ root, "modules");
   const directories = existsSync(modulesDir) ? readdirSync(modulesDir) : [];
   return new Set([
     ...Object.keys(readConfig(root).modules ?? {}),

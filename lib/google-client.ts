@@ -27,7 +27,7 @@ const HEALTH_FILE = ".google-health.json";
 type GoogleHealthFile = Partial<Record<GoogleAccountType, { brokenSinceMs?: number }>>;
 
 function tokenPath(type: GoogleAccountType): string {
-  return path.join(process.cwd(), "data", `${type}-token.json`);
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data", `${type}-token.json`);
 }
 
 export function createOAuth2Client() {
@@ -240,7 +240,7 @@ export async function exchangeAuthorizationCode(
 async function readHealthFile(): Promise<GoogleHealthFile> {
   try {
     const raw = await fs.readFile(
-      path.join(process.cwd(), "data", HEALTH_FILE),
+      path.join(/* turbopackIgnore: true */ process.cwd(), "data", HEALTH_FILE),
       "utf-8",
     );
     return JSON.parse(raw) as GoogleHealthFile;

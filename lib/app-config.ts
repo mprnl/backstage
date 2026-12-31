@@ -33,7 +33,7 @@ export interface AppConfig {
 }
 
 const CONFIG_FILENAME = "config.json";
-const CONFIG_PATH = path.join(process.cwd(), "data", CONFIG_FILENAME);
+const CONFIG_PATH = path.join(/* turbopackIgnore: true */ process.cwd(), "data", CONFIG_FILENAME);
 const MOCK_MODELS = new Set([MOCK_MODEL, MOCK_CODE_MODEL]);
 
 const defaultConfig: AppConfig = {

@@ -8,8 +8,8 @@ type CacheEntry<T> = {
   ttlMs: number;
 };
 
-const CACHE_DIR = path.join(process.cwd(), "data");
-const CACHE_FILE = path.join(CACHE_DIR, "server-cache.json");
+const CACHE_DIR = path.join(/* turbopackIgnore: true */ process.cwd(), "data");
+const CACHE_FILE = path.join(/* turbopackIgnore: true */ CACHE_DIR, "server-cache.json");
 
 let memoryCache: Record<string, CacheEntry<unknown>> = {};
 let loaded = false;

@@ -27,9 +27,9 @@ const nextConfig: NextConfig = {
   // acces `fs` dynamique, donc Turbopack peut tracer des dossiers du depot qui
   // ne servent jamais au runtime. Sans ces exclusions, `.next/standalone`
   // embarquait `.git`, `e2e/`, `docs/` et `android/` (~190 Mo a l'origine).
+  // Next n'applique pas ces exclusions au point d'entree `instrumentation`
+  // (#306) : ses chemins dynamiques portent donc `turbopackIgnore` directement.
   outputFileTracingExcludes: {
-    // `**` couvre les routes ; `instrumentation` a un nom de trace hors route,
-    // seul point d'entree ou `docs/` etait encore embarque.
     "**": [
       "./.git",
       "./.git/**",
@@ -40,7 +40,6 @@ const nextConfig: NextConfig = {
       "./docs/**",
       "./android/**",
     ],
-    instrumentation: ["./docs/**"],
   },
   // Le fichier Digital Asset Links doit vivre à la racine exacte
   // /.well-known/assetlinks.json : la route vit dans app/api/assetlinks et on la

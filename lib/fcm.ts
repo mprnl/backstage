@@ -44,7 +44,7 @@ let cachedAuth: { auth: GoogleAuth; projectId: string } | null = null;
 let serviceAccountMissing = false;
 
 function serviceAccountPath(): string {
-  return path.join(process.cwd(), "data", SERVICE_ACCOUNT_FILE);
+  return path.join(/* turbopackIgnore: true */ process.cwd(), "data", SERVICE_ACCOUNT_FILE);
 }
 
 async function getAuth(): Promise<{ auth: GoogleAuth; projectId: string } | null> {
