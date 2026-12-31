@@ -30,7 +30,7 @@ const nextConfig: NextConfig = {
   // Next n'applique pas ces exclusions au point d'entree `instrumentation`
   // (#306) : ses chemins dynamiques portent donc `turbopackIgnore` directement.
   outputFileTracingExcludes: {
-    "/**": [
+    "**": [
       "./.git",
       "./.git/**",
       "./.github/**",
