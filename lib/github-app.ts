@@ -71,7 +71,7 @@ function toBase64Url(value: string): string {
 async function createAppJwt(app: GithubAppConfig): Promise<string> {
   let key: string;
   try {
-    key = await readFile(path.resolve(process.cwd(), app.privateKeyPath), "utf8");
+    key = await readFile(/* turbopackIgnore: true */ path.resolve(/* turbopackIgnore: true */ process.cwd(), app.privateKeyPath), "utf8");
   } catch {
     throw new Error(
       `Cle privee de la GitHub App illisible (${app.privateKeyPath}). Telecharge la cle .pem et place-la dans data/.`
